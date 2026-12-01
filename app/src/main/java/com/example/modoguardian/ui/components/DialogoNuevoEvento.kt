@@ -1,61 +1,46 @@
 package com.example.modoguardian.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.modoguardian.model.Severidad
 
-// Diálogo para ingresar el título y la descripción de un nuevo evento
 @Composable
-fun DialogoNuevoEvento(
-    onConfirmar: (String, String) -> Unit,
-    onCancelar: () -> Unit
-) {
+fun DialogoNuevoEvento(onConfirmar: (String, String) -> Unit, onCancelar: () -> Unit) {
+    DialogoNuevoEvento(
+        onConfirmar = { titulo, descripcion, _, _ -> onConfirmar(titulo, descripcion) },
+        onCancelar = onCancelar
+    )
+}
+
+@Composable
+fun DialogoNuevoEvento(onConfirmar: (String, String, Severidad, String) -> Unit, onCancelar: () -> Unit) {
     var titulo by remember { mutableStateOf("") }
     var descripcion by remember { mutableStateOf("") }
+    var camara by remember { mutableStateOf("") }
+    var severidad by remember { mutableStateOf(Severidad.ALTA) }
 
     AlertDialog(
         onDismissRequest = onCancelar,
-        title = { Text(text = "Nuevo evento") },
+        title = { Text("Nuevo evento") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = titulo,
-                    onValueChange = { titulo = it },
-                    label = { Text(text = "Título") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = descripcion,
-                    onValueChange = { descripcion = it },
-                    label = { Text(text = "Descripción") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                OutlinedTextField(value = titulo, onValueChange = { titulo = it }, label = { Text("Título") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = descripcion, onValueChange = { descripcion = it }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = camara, onValueChange = { camara = it }, label = { Text("Cámara (opcional)") }, placeholder = { Text("CAM-01") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Severidad", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Severidad.entries.forEach { opcion ->
+                        FilterChip(selected = severidad == opcion, onClick = { severidad = opcion }, label = { Text(opcion.etiqueta) })
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onConfirmar(titulo, descripcion) },
-                enabled = titulo.isNotBlank()
-            ) {
-                Text(text = "Crear")
-            }
+            TextButton(onClick = { onConfirmar(titulo, descripcion, severidad, camara.trim().uppercase()) }, enabled = titulo.isNotBlank()) { Text("Crear") }
         },
-        dismissButton = {
-            TextButton(onClick = onCancelar) {
-                Text(text = "Cancelar")
-            }
-        }
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
     )
 }

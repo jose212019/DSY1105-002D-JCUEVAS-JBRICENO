@@ -8,5 +8,6 @@ interface AuthService {
     suspend fun iniciarSesion(email: String, password: String): ResultadoAuth
     suspend fun iniciarSesionConGoogle(idToken: String): ResultadoAuth
     suspend fun registrar(nombre: String, email: String, password: String): ResultadoRegistro
+    suspend fun registrarConGoogle(idToken: String): ResultadoRegistro
     fun cerrarSesion()
 }

@@ -66,7 +66,7 @@ fun AlertasScreen(
     val eventos by mainViewModel.events.collectAsState()
     val cargando by mainViewModel.cargandoEventos.collectAsState()
     val error by mainViewModel.errorEventos.collectAsState()
-    val criticas = eventos.filter { it.severidad == Severidad.ALTA && !it.isResolved }
+    val criticas = eventos.filter { (it.severidad == Severidad.ALTA || it.severidad == Severidad.MEDIA) && !it.isResolved }
 
     AlertasContenido(
         criticas = criticas,

@@ -2,6 +2,7 @@
 
 package com.example.modoguardian.ui.screens
 
+import com.example.modoguardian.model.Severidad
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -106,7 +107,7 @@ fun HomeContenido(
     cargandoEventos: Boolean = false,
     errorEventos: String? = null,
     onReintentarEventos: () -> Unit = {},
-    onCrearEvento: (String, String) -> Unit = { _, _ -> },
+    onCrearEvento: (String, String, Severidad, String) -> Unit = { _, _, _, _ -> },
     onEliminarEvento: (SecurityEvent) -> Unit = {},
     onAlternarResuelto: (SecurityEvent) -> Unit = {}
 ) {

@@ -16,10 +16,10 @@ class PostRepository(private val api: ApiService = RetrofitInstance.api) {
     }
 
     suspend fun updatePost(post: Post): Post {
-        return api.updatePost(post.id, post)
+        return api.updatePost((post.id).toString(), post)
     }
 
     suspend fun deletePost(id: Int): Boolean {
-        return api.deletePost(id).isSuccessful
+        return api.deletePost((id).toString()).isSuccessful
     }
 }

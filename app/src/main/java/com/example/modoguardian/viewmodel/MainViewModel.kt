@@ -87,25 +87,7 @@ class MainViewModel(
         }
     }
 
-    fun crearEvento(
-        titulo: String,
-        descripcion: String,
-        severidad: Severidad = Severidad.BAJA,
-        camara: String = ""
-    ) {
-        viewModelScope.launch {
-            try {
-                val creado = repository.createEvent(titulo.trim(), descripcion.trim(), severidad, camara)
-                _events.value = listOf(creado) + _events.value
-                _mensaje.value = "Evento creado"
-                registrar(TipoAccion.CREADO, creado)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _mensaje.value = "No se pudo crear el evento"
-            }
-        }
-    }
+    fun crearEvento(titulo: String, descripcion: String, severidad: Severidad = Severidad.BAJA, camara: String = "") { viewModelScope.launch { try { val creado = repository.createEvent(titulo, descripcion, severidad, camara); _events.value = listOf(creado) + _events.value; _mensaje.value = "Evento creado"; registrar(TipoAccion.CREADO, creado) } catch (e: CancellationException) { throw e } catch (_: Exception) { _mensaje.value = "No se pudo crear el evento" } } }
 
     fun eliminarEvento(id: String) {
         viewModelScope.launch {
@@ -126,24 +108,8 @@ class MainViewModel(
         }
     }
 
-    fun alternarResuelto(evento: SecurityEvent) {
-        viewModelScope.launch {
-            try {
-                val actualizado = evento.copy(isResolved = !evento.isResolved)
-                repository.updateEvent(actualizado)
-                _events.value = _events.value.map { if (it.id == evento.id) actualizado else it }
-                _mensaje.value = "Evento actualizado"
-                registrar(
-                    if (actualizado.isResolved) TipoAccion.RESUELTO else TipoAccion.REABIERTO,
-                    actualizado
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _mensaje.value = "No se pudo actualizar el evento"
-            }
-        }
-    }
+    fun editarEvento(ev: SecurityEvent) { viewModelScope.launch { try { val g = repository.updateEvent(ev); _events.value = _events.value.map { if (it.id == ev.id) g else it }; _mensaje.value = "Evento actualizado" } catch (e: CancellationException) { throw e } catch (_: Exception) { repository.actualizarEventoLocal(ev); _events.value = _events.value.map { if (it.id == ev.id) ev else it }; _mensaje.value = "Evento actualizado localmente" } } }
+    fun alternarResuelto(evento: SecurityEvent) { viewModelScope.launch { val act = evento.copy(isResolved = !evento.isResolved); try { val g = repository.updateEvent(act); _events.value = _events.value.map { if (it.id == evento.id) g else it }; _mensaje.value = "Evento actualizado"; registrar(if (g.isResolved) TipoAccion.RESUELTO else TipoAccion.REABIERTO, g) } catch (e: CancellationException) { throw e } catch (_: Exception) { repository.actualizarEventoLocal(act); _events.value = _events.value.map { if (it.id == evento.id) act else it }; _mensaje.value = "Estado actualizado localmente"; registrar(if (act.isResolved) TipoAccion.RESUELTO else TipoAccion.REABIERTO, act) } } }
 
     // Guarda la acción en el historial; si falla, no impide que la acción principal quede hecha
     private suspend fun registrar(tipo: TipoAccion, evento: SecurityEvent) {

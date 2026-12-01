@@ -1,5 +1,6 @@
 package com.example.modoguardian
 
+import com.example.modoguardian.ui.screens.RegisterScreen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -114,25 +115,13 @@ class MainActivity : ComponentActivity() {
 
                 val eventos by mainViewModel.events.collectAsState()
                 val datosGuardados by mainViewModel.mostrandoDatosGuardados.collectAsState()
-                val alertasPendientes = eventos.count { it.severidad == Severidad.ALTA && !it.isResolved }
+                val alertasPendientes = eventos.count { (it.severidad == Severidad.ALTA || it.severidad == Severidad.MEDIA) && !it.isResolved }
 
                 val entradaActual by navController.currentBackStackEntryAsState()
                 val rutaActual = entradaActual?.destination?.route
-                val rutasConBarra = listOf(
-                    Screen.Home.route,
-                    Screen.Cameras.route,
-                    Screen.Events.route,
-                    Screen.Alerts.route,
-                    Screen.Profile.route,
-                    Screen.AlertDetail.route,
-                    Screen.CameraDetail.route
-                )
+                val rutasConBarra = listOf(Screen.Home.route, Screen.Cameras.route, Screen.Events.route, Screen.Alerts.route, Screen.Profile.route, Screen.AlertDetail.route, Screen.CameraDetail.route, Screen.History.route, Screen.Posts.route, Screen.Settings.route)
                 // En el detalle de una alerta o de una camara se resalta la pestana a la que pertenece
-                val rutaBarra = when (rutaActual) {
-                    Screen.AlertDetail.route -> Screen.Alerts.route
-                    Screen.CameraDetail.route -> Screen.Cameras.route
-                    else -> rutaActual
-                }
+                val rutaBarra = when (rutaActual) { Screen.AlertDetail.route -> Screen.Alerts.route; Screen.CameraDetail.route -> Screen.Cameras.route; Screen.History.route, Screen.Settings.route -> Screen.Profile.route; Screen.Posts.route -> Screen.Home.route; else -> rutaActual }
 
                 LaunchedEffect(rutaActual) {
                     if (rutaActual == Screen.Events.route) {
@@ -202,7 +191,8 @@ class MainActivity : ComponentActivity() {
                                 mainViewModel = mainViewModel
                             )
                         }
-                        composable(Screen.Home.route) {
+                        composable(Screen.Register.route) { RegisterScreen(loginViewModel, mainViewModel) { navController.popBackStack() } }
+                    composable(Screen.Home.route) {
                             HomeScreen(
                                 loginViewModel = loginViewModel,
                                 mainViewModel = mainViewModel

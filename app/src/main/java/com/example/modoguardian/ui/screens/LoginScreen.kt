@@ -132,7 +132,7 @@ fun LoginScreen(
         },
         onCrearCuenta = {
             loginViewModel.limpiarErrores()
-            mostrarRegistro = true
+            loginViewModel.limpiarErrores(); mainViewModel.navigateTo(Screen.Register)
         }
     )
 

@@ -244,6 +244,53 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun registrarseConGoogle(idToken: String, onExito: () -> Unit) {
+        val nombre = ""; val email = ""
+        if (_estado.value.isLoading) return
+        val simular = _estado.value.simularSinConexion
+        _estado.update { it.copy(isLoading = true, errores = LoginErrores()) }
+
+        viewModelScope.launch {
+            val resultado: ResultadoRegistro = try {
+                authRepository.registrarConGoogle(idToken)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ResultadoRegistro.ErrorInesperado
+            }
+
+            when (resultado) {
+                is ResultadoRegistro.Exito -> {
+                    _estado.update {
+                        it.copy(
+                            isLoading = false,
+                            rol = resultado.rol,
+                            email = resultado.email,
+                            password = ""
+                        )
+                    }
+                    onExito()
+                }
+
+                ResultadoRegistro.CorreoEnUso -> mostrarErrorGeneral(
+                    "Ya existe una cuenta con ese correo"
+                )
+
+                ResultadoRegistro.ContrasenaDebil -> mostrarErrorGeneral(
+                    "La contrase\u00f1a es muy d\u00e9bil. Usa al menos 6 caracteres"
+                )
+
+                ResultadoRegistro.SinConexion -> mostrarErrorGeneral(
+                    "Sin conexi\u00f3n. Revisa tu red e int\u00e9ntalo de nuevo"
+                )
+
+                ResultadoRegistro.ErrorInesperado -> mostrarErrorGeneral(
+                    "No se pudo crear la cuenta. Int\u00e9ntalo nuevamente"
+                )
+            }
+        }
+    }
+
     fun cerrarSesion() {
         authRepository.cerrarSesion()
         // Se reinicia todo el formulario para que no quede el correo de la sesión anterior

@@ -2,6 +2,7 @@ package com.example.modoguardian.navigation
 
 sealed class Screen(val route: String) {
     data object Login : Screen(route = "login")
+    data object Register : Screen(route = "register")
     data object Home : Screen(route = "home_page")
     data object Cameras : Screen(route = "cameras_page")
     data object Events : Screen(route = "events_page")

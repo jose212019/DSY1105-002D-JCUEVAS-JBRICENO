@@ -52,28 +52,31 @@ class FirebaseAuthService(
     }
 
     // Crea la cuenta en Firebase y su ficha en usuarios con el rol de menos permisos (Operador)
-    override suspend fun registrar(nombre: String, email: String, password: String): ResultadoRegistro {
+    override suspend fun registrar(nombre: String, email: String, password: String): ResultadoRegistro { return try { auth.createUserWithEmailAndPassword(email, password).await(); try { db.collection("usuarios").document(email).set(mapOf("rol" to Rol.OPERADOR.name, "nombre" to nombre, "activo" to true)).await() } catch (e: CancellationException) { throw e } catch (_: Exception) {}; ResultadoRegistro.Exito(Rol.OPERADOR, email) } catch (e: CancellationException) { throw e } catch (e: Exception) { traducirErrorRegistro(e) } }
+
+    override suspend fun registrarConGoogle(idToken: String): ResultadoRegistro {
         return try {
-            val creado = auth.createUserWithEmailAndPassword(email, password).await().user
-            try {
-                db.collection("usuarios").document(email).set(
-                    mapOf(
-                        "rol" to Rol.OPERADOR.name,
-                        "nombre" to nombre,
-                        "activo" to true
-                    )
-                ).await()
+            val credencial = GoogleAuthProvider.getCredential(idToken, null)
+            val resultado = auth.signInWithCredential(credencial).await()
+            val usuario = resultado.user ?: return ResultadoRegistro.CorreoEnUso
+            val email = usuario.email ?: return ResultadoRegistro.CorreoEnUso
+            val esNuevo = resultado.additionalUserInfo?.isNewUser ?: false
+            val existeDoc = try {
+                db.collection("usuarios").document(email).get().await().exists()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                // Si no se pudo guardar la ficha se elimina la cuenta recien creada, para poder reintentar
-                try {
-                    creado?.delete()?.await()
-                } catch (ignorado: Exception) {
-                }
-                auth.signOut()
-                throw e
+            } catch (_: Exception) {
+                false
             }
+            if (!esNuevo || existeDoc) {
+                auth.signOut()
+                return ResultadoRegistro.CorreoEnUso
+            }
+            try {
+                db.collection("usuarios").document(email).set(
+                    mapOf("rol" to Rol.OPERADOR.name, "nombre" to (usuario.displayName ?: email.substringBefore("@")), "activo" to true)
+                ).await()
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {}
             ResultadoRegistro.Exito(Rol.OPERADOR, email)
         } catch (e: CancellationException) {
             throw e

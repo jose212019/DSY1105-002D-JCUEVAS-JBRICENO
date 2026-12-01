@@ -41,6 +41,8 @@ class AuthRepository(private val servicio: AuthService = FirebaseAuthService()) 
         } ?: ResultadoRegistro.SinConexion
     }
 
+    suspend fun registrarConGoogle(idToken: String): ResultadoRegistro = servicio.registrarConGoogle(idToken)
+
     fun cerrarSesion() {
         servicio.cerrarSesion()
     }

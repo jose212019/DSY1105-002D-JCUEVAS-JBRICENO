@@ -1,5 +1,6 @@
 package com.example.modoguardian.ui.components
 
+import com.example.modoguardian.model.Severidad
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -163,7 +164,7 @@ fun TarjetaEventos(
     error: String? = null,
     onReintentar: () -> Unit = {},
     puedeGestionar: Boolean = false,
-    onCrear: (String, String) -> Unit = { _, _ -> },
+    onCrear: (String, String, Severidad, String) -> Unit = { _, _, _, _ -> },
     onEliminar: (SecurityEvent) -> Unit = {},
     onAlternarResuelto: (SecurityEvent) -> Unit = {}
 ) {
@@ -171,8 +172,7 @@ fun TarjetaEventos(
 
     if (mostrarDialogo) {
         DialogoNuevoEvento(
-            onConfirmar = { titulo, descripcion ->
-                onCrear(titulo, descripcion)
+            onConfirmar = { t, d, s, cam -> onCrear(t, d, s, cam)
                 mostrarDialogo = false
             },
             onCancelar = { mostrarDialogo = false }
