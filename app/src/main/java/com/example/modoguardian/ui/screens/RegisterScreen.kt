@@ -79,7 +79,7 @@ fun RegisterScreen(loginViewModel: LoginViewModel, mainViewModel: MainViewModel,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Regístrate como guardián", style = MaterialTheme.typography.headlineMedium)
-            Text("Completa tus datos o crea tu acceso rápidamente con Google.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Ingresa tu correo y contraseña o crea tu acceso con Google.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Card(
                 shape = RoundedCornerShape(22.dp),

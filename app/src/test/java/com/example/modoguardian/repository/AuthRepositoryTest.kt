@@ -1,6 +1,7 @@
 package com.example.modoguardian.repository
 
 import com.example.modoguardian.model.ResultadoAuth
+import com.example.modoguardian.model.ResultadoRegistro
 import com.example.modoguardian.model.Rol
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -56,32 +57,80 @@ class AuthRepositoryTest : StringSpec({
         coVerify(exactly = 0) { servicio.iniciarSesion(any(), any()) }
     }
 
-    "autenticarConGoogle() entrega el token al servicio y devuelve su resultado" {
+    "iniciar con Google entrega el token al servicio sin crear la cuenta" {
         val servicio = mockk<AuthService>()
-        coEvery { servicio.iniciarSesionConGoogle("token-123") } returns ResultadoAuth.Exito(Rol.OPERADOR, "alguien@gmail.com")
+        coEvery { servicio.iniciarSesionConGoogle("token-123", false) } returns ResultadoAuth.Exito(Rol.OPERADOR, "alguien@gmail.com")
 
-        val resultado = AuthRepository(servicio).autenticarConGoogle("token-123")
+        val resultado = AuthRepository(servicio).autenticarConGoogle("token-123", false)
 
         resultado shouldBe ResultadoAuth.Exito(Rol.OPERADOR, "alguien@gmail.com")
-        coVerify(exactly = 1) { servicio.iniciarSesionConGoogle("token-123") }
+        coVerify(exactly = 1) { servicio.iniciarSesionConGoogle("token-123", false) }
     }
 
-    "autenticarConGoogle() propaga cuando el servicio niega el acceso" {
+    "registrarse con Google le pide al servicio que cree la cuenta" {
         val servicio = mockk<AuthService>()
-        coEvery { servicio.iniciarSesionConGoogle(any()) } returns ResultadoAuth.CredencialesInvalidas
+        coEvery { servicio.iniciarSesionConGoogle("token-123", true) } returns ResultadoAuth.Exito(Rol.OPERADOR, "nuevo@gmail.com")
 
-        AuthRepository(servicio).autenticarConGoogle("token-123") shouldBe ResultadoAuth.CredencialesInvalidas
+        val resultado = AuthRepository(servicio).autenticarConGoogle("token-123", true)
+
+        resultado shouldBe ResultadoAuth.Exito(Rol.OPERADOR, "nuevo@gmail.com")
+        coVerify(exactly = 1) { servicio.iniciarSesionConGoogle("token-123", true) }
+    }
+
+    "iniciar con Google propaga cuando la cuenta aún no está registrada" {
+        val servicio = mockk<AuthService>()
+        coEvery { servicio.iniciarSesionConGoogle(any(), any()) } returns ResultadoAuth.CuentaNoRegistrada
+
+        AuthRepository(servicio).autenticarConGoogle("token-123", false) shouldBe ResultadoAuth.CuentaNoRegistrada
     }
 
     "si el servicio tarda demasiado, devuelve SinConexion en vez de quedarse cargando" {
         runTest {
             val servicio = mockk<AuthService>()
-            coEvery { servicio.iniciarSesionConGoogle(any()) } coAnswers {
+            coEvery { servicio.iniciarSesionConGoogle(any(), any()) } coAnswers {
                 delay(60_000)
                 ResultadoAuth.Exito(Rol.OPERADOR)
             }
 
-            AuthRepository(servicio).autenticarConGoogle("token-123") shouldBe ResultadoAuth.SinConexion
+            AuthRepository(servicio).autenticarConGoogle("token-123", true) shouldBe ResultadoAuth.SinConexion
+        }
+    }
+
+    "registrar limpia el correo y entrega solo correo y contraseña al servicio" {
+        val servicio = mockk<AuthService>()
+        coEvery { servicio.registrar("nuevo@guardian.test", "secreta1") } returns ResultadoRegistro.Exito(Rol.OPERADOR, "nuevo@guardian.test")
+
+        val resultado = AuthRepository(servicio).registrar("  Nuevo@Guardian.Test ", "secreta1", false)
+
+        resultado shouldBe ResultadoRegistro.Exito(Rol.OPERADOR, "nuevo@guardian.test")
+        coVerify(exactly = 1) { servicio.registrar("nuevo@guardian.test", "secreta1") }
+    }
+
+    "registrar propaga cuando el correo ya está en uso" {
+        val servicio = mockk<AuthService>()
+        coEvery { servicio.registrar(any(), any()) } returns ResultadoRegistro.CorreoEnUso
+
+        AuthRepository(servicio).registrar("admin@guardian.test", "secreta1", false) shouldBe ResultadoRegistro.CorreoEnUso
+    }
+
+    "registrar con la simulación de conexión caída no llama al servicio" {
+        val servicio = mockk<AuthService>()
+
+        val resultado = AuthRepository(servicio).registrar("nuevo@guardian.test", "secreta1", true)
+
+        resultado shouldBe ResultadoRegistro.SinConexion
+        coVerify(exactly = 0) { servicio.registrar(any(), any()) }
+    }
+
+    "si el registro tarda demasiado, devuelve SinConexion" {
+        runTest {
+            val servicio = mockk<AuthService>()
+            coEvery { servicio.registrar(any(), any()) } coAnswers {
+                delay(60_000)
+                ResultadoRegistro.Exito(Rol.OPERADOR, "nuevo@guardian.test")
+            }
+
+            AuthRepository(servicio).registrar("nuevo@guardian.test", "secreta1", false) shouldBe ResultadoRegistro.SinConexion
         }
     }
 

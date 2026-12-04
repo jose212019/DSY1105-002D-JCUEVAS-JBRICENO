@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+@file:OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
 
 package com.example.modoguardian.ui.screens
 
@@ -9,9 +9,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,13 +19,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,10 +35,10 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,10 +47,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -61,12 +60,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -83,15 +81,21 @@ import com.example.modoguardian.data.GoogleSignInHelper
 import com.example.modoguardian.data.ResultadoGoogle
 import com.example.modoguardian.model.LoginErrores
 import com.example.modoguardian.model.LoginUiState
+import com.example.modoguardian.model.validarRegistro
 import com.example.modoguardian.navigation.Screen
-import com.example.modoguardian.ui.components.DialogoRegistro
-import com.example.modoguardian.ui.theme.BordeSutil
 import com.example.modoguardian.ui.theme.ModoGuardianTheme
 import com.example.modoguardian.ui.utils.obtenerWindowSizeClass
 import com.example.modoguardian.viewmodel.LoginViewModel
 import com.example.modoguardian.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
+// Las dos pestañas de la pantalla de acceso
+enum class PestanaAcceso(val etiqueta: String) {
+    INICIAR("Iniciar sesión"),
+    CREAR("Crear cuenta")
+}
+
+// Pantalla de acceso conectada a los ViewModels: correo, registro y los dos botones de Google
 @Composable
 fun LoginScreen(
     loginViewModel: LoginViewModel,
@@ -101,14 +105,21 @@ fun LoginScreen(
     val windowSizeClass = obtenerWindowSizeClass()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var mostrarRegistro by remember { mutableStateOf(false) }
-    val iniciarGoogle: () -> Unit = {
+    var pestana by rememberSaveable { mutableStateOf(PestanaAcceso.INICIAR) }
+
+    val irAlInicio: () -> Unit = {
+        mainViewModel.navigateTo(Screen.Home, limpiarPila = true)
+    }
+
+    val accederConGoogle: (Boolean) -> Unit = { crearCuenta ->
         scope.launch {
             val ayudante = GoogleSignInHelper(context.getString(R.string.default_web_client_id))
             when (val resultado = ayudante.obtenerIdToken(context)) {
-                is ResultadoGoogle.Token -> loginViewModel.iniciarSesionConGoogle(resultado.idToken) {
-                    mainViewModel.navigateTo(Screen.Home, limpiarPila = true)
-                }
+                is ResultadoGoogle.Token -> loginViewModel.iniciarSesionConGoogle(
+                    resultado.idToken,
+                    crearCuenta,
+                    irAlInicio
+                )
                 ResultadoGoogle.Cancelado -> Unit
                 ResultadoGoogle.SinCuentas -> Toast.makeText(context, "No hay cuentas de Google en este dispositivo", Toast.LENGTH_SHORT).show()
                 ResultadoGoogle.Error -> Toast.makeText(context, "No se pudo iniciar con Google. Inténtalo de nuevo", Toast.LENGTH_SHORT).show()
@@ -119,131 +130,103 @@ fun LoginScreen(
     LoginContenido(
         estado = estado,
         widthSizeClass = windowSizeClass.widthSizeClass,
+        pestana = pestana,
+        onPestanaChange = {
+            loginViewModel.limpiarErrores()
+            pestana = it
+        },
         onEmailChange = loginViewModel::onEmailChange,
         onPasswordChange = loginViewModel::onPasswordChange,
         onSimularSinConexionChange = loginViewModel::onSimularSinConexionChange,
-        onIniciarSesion = {
-            loginViewModel.iniciarSesion {
-                mainViewModel.navigateTo(Screen.Home, limpiarPila = true)
-            }
-        },
-        onGoogle = {
-            iniciarGoogle()
-        },
-        onCrearCuenta = {
-            loginViewModel.limpiarErrores()
-            loginViewModel.limpiarErrores(); mainViewModel.navigateTo(Screen.Register)
-        }
+        onIniciarSesion = { loginViewModel.iniciarSesion(irAlInicio) },
+        onGoogleIniciar = { accederConGoogle(false) },
+        onGoogleRegistrar = { accederConGoogle(true) },
+        onRegistrar = { email, password -> loginViewModel.registrarse(email, password, irAlInicio) }
     )
-
-    if (mostrarRegistro) {
-        DialogoRegistro(
-            cargando = estado.isLoading,
-            errorGeneral = estado.errores.general,
-            onRegistrar = { nombre, email, password ->
-                loginViewModel.registrarse(nombre, email, password) {
-                    mostrarRegistro = false
-                    mainViewModel.navigateTo(Screen.Home, limpiarPila = true)
-                }
-            },
-            onCancelar = {
-                loginViewModel.limpiarErrores()
-                mostrarRegistro = false
-            }
-        )
-    }
 }
 
+// Pantalla de acceso adaptable: celular en una columna, tablet y horizontal en una tarjeta con dos columnas
 @Composable
 fun LoginContenido(
     estado: LoginUiState,
     widthSizeClass: WindowWidthSizeClass,
+    pestana: PestanaAcceso,
+    onPestanaChange: (PestanaAcceso) -> Unit,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSimularSinConexionChange: (Boolean) -> Unit,
     onIniciarSesion: () -> Unit,
-    onGoogle: () -> Unit,
-    onCrearCuenta: () -> Unit
+    onGoogleIniciar: () -> Unit,
+    onGoogleRegistrar: () -> Unit,
+    onRegistrar: (String, String) -> Unit
 ) {
-    val glowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Box(
+    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(glowColor, Color.Transparent),
-                        radius = 700f
-                    )
-                )
+                .padding(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (widthSizeClass == WindowWidthSizeClass.Compact) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+            if (widthSizeClass == WindowWidthSizeClass.Compact) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    EncabezadoLogin(tamanoLogo = 72.dp, pestana = pestana)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SelectorPestanas(pestana = pestana, onPestanaChange = onPestanaChange)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    ContenidoPestana(
+                        estado = estado,
+                        pestana = pestana,
+                        onEmailChange = onEmailChange,
+                        onPasswordChange = onPasswordChange,
+                        onSimularSinConexionChange = onSimularSinConexionChange,
+                        onIniciarSesion = onIniciarSesion,
+                        onGoogleIniciar = onGoogleIniciar,
+                        onGoogleRegistrar = onGoogleRegistrar,
+                        onRegistrar = onRegistrar
+                    )
+                }
+            } else {
+                Card(
+                    modifier = Modifier
+                        .widthIn(max = 900.dp)
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(32.dp),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        EncabezadoLogin(tamanoLogo = 92.dp)
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Card(
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, BordeSutil),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            FormularioLogin(
+                        EncabezadoLogin(
+                            tamanoLogo = 140.dp,
+                            pestana = pestana,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            SelectorPestanas(pestana = pestana, onPestanaChange = onPestanaChange)
+                            Spacer(modifier = Modifier.height(16.dp))
+                            ContenidoPestana(
                                 estado = estado,
+                                pestana = pestana,
                                 onEmailChange = onEmailChange,
                                 onPasswordChange = onPasswordChange,
                                 onSimularSinConexionChange = onSimularSinConexionChange,
                                 onIniciarSesion = onIniciarSesion,
-                                onGoogle = onGoogle,
-                                onCrearCuenta = onCrearCuenta,
-                                modifier = Modifier.padding(18.dp)
-                            )
-                        }
-                    }
-                } else {
-                    Card(
-                        modifier = Modifier
-                            .widthIn(max = 900.dp)
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, BordeSutil)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(32.dp),
-                            horizontalArrangement = Arrangement.spacedBy(32.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EncabezadoLogin(
-                                tamanoLogo = 136.dp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            FormularioLogin(
-                                estado = estado,
-                                onEmailChange = onEmailChange,
-                                onPasswordChange = onPasswordChange,
-                                onSimularSinConexionChange = onSimularSinConexionChange,
-                                onIniciarSesion = onIniciarSesion,
-                                onGoogle = onGoogle,
-                                onCrearCuenta = onCrearCuenta,
-                                modifier = Modifier.weight(1f)
+                                onGoogleIniciar = onGoogleIniciar,
+                                onGoogleRegistrar = onGoogleRegistrar,
+                                onRegistrar = onRegistrar
                             )
                         }
                     }
@@ -255,22 +238,21 @@ fun LoginContenido(
 
 @Composable
 private fun LogoConPulso(tamano: Dp) {
-    val primario = MaterialTheme.colorScheme.primary
     val transicion = rememberInfiniteTransition(label = "pulso")
     val escala by transicion.animateFloat(
         initialValue = 1f,
-        targetValue = 1.38f,
+        targetValue = 1.4f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "escala"
     )
     val opacidad by transicion.animateFloat(
-        initialValue = 0.55f,
+        initialValue = 0.7f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "opacidad"
@@ -278,14 +260,8 @@ private fun LogoConPulso(tamano: Dp) {
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(tamano * 1.45f)
+        modifier = Modifier.size(tamano * 1.5f)
     ) {
-        Box(
-            modifier = Modifier
-                .size(tamano * 1.28f)
-                .clip(CircleShape)
-                .background(primario.copy(alpha = 0.08f))
-        )
         Box(
             modifier = Modifier
                 .size(tamano)
@@ -294,13 +270,13 @@ private fun LogoConPulso(tamano: Dp) {
                     scaleY = escala
                     alpha = opacidad
                 }
-                .border(2.dp, primario, CircleShape)
+                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
         )
         Box(
             modifier = Modifier
                 .size(tamano)
-                .border(2.dp, primario, CircleShape)
-                .padding(5.dp)
+                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                .padding(6.dp)
                 .clip(CircleShape)
         ) {
             Image(
@@ -316,47 +292,31 @@ private fun LogoConPulso(tamano: Dp) {
 @Composable
 private fun EncabezadoLogin(
     tamanoLogo: Dp,
+    pestana: PestanaAcceso,
     modifier: Modifier = Modifier
 ) {
-    val primario = MaterialTheme.colorScheme.primary
-
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         LogoConPulso(tamano = tamanoLogo)
-        Spacer(modifier = Modifier.height(6.dp))
-        Surface(
-            shape = CircleShape,
-            color = primario.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, primario.copy(alpha = 0.35f))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(primario)
-                )
-                Text(
-                    text = "MODOGUARDIAN",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = primario
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Bienvenido, guardián",
+            text = "MODOGUARDIAN",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = if (pestana == PestanaAcceso.INICIAR) "Bienvenido, guardián" else "Crea tu cuenta",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Inicia sesión para activar tu turno",
+            text = if (pestana == PestanaAcceso.INICIAR) {
+                "Inicia sesión para activar tu turno"
+            } else {
+                "Las cuentas nuevas empiezan como Operador"
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -364,79 +324,229 @@ private fun EncabezadoLogin(
 }
 
 @Composable
+private fun SelectorPestanas(
+    pestana: PestanaAcceso,
+    onPestanaChange: (PestanaAcceso) -> Unit
+) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        val opciones = PestanaAcceso.entries
+        opciones.forEachIndexed { indice, opcion ->
+            SegmentedButton(
+                selected = opcion == pestana,
+                onClick = { onPestanaChange(opcion) },
+                shape = SegmentedButtonDefaults.itemShape(index = indice, count = opciones.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    activeBorderColor = MaterialTheme.colorScheme.primary
+                ),
+                label = { Text(text = opcion.etiqueta) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContenidoPestana(
+    estado: LoginUiState,
+    pestana: PestanaAcceso,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onSimularSinConexionChange: (Boolean) -> Unit,
+    onIniciarSesion: () -> Unit,
+    onGoogleIniciar: () -> Unit,
+    onGoogleRegistrar: () -> Unit,
+    onRegistrar: (String, String) -> Unit
+) {
+    if (pestana == PestanaAcceso.INICIAR) {
+        FormularioIniciar(
+            estado = estado,
+            onEmailChange = onEmailChange,
+            onPasswordChange = onPasswordChange,
+            onSimularSinConexionChange = onSimularSinConexionChange,
+            onIniciarSesion = onIniciarSesion,
+            onGoogle = onGoogleIniciar
+        )
+    } else {
+        FormularioRegistro(
+            estado = estado,
+            onRegistrar = onRegistrar,
+            onGoogle = onGoogleRegistrar
+        )
+    }
+}
+
+@Composable
 private fun coloresCampo() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = BordeSutil,
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
     errorContainerColor = MaterialTheme.colorScheme.surface,
     disabledContainerColor = MaterialTheme.colorScheme.surface
 )
 
 @Composable
-private fun FormularioLogin(
+private fun CampoCorreo(
+    valor: String,
+    onValor: (String) -> Unit,
+    error: String?,
+    habilitado: Boolean,
+    imeAction: ImeAction
+) {
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onValor,
+        label = { Text(text = "Correo electrónico") },
+        leadingIcon = { Icon(imageVector = Icons.Filled.Email, contentDescription = null) },
+        singleLine = true,
+        enabled = habilitado,
+        isError = error != null,
+        supportingText = { error?.let { Text(text = it) } },
+        shape = MaterialTheme.shapes.small,
+        colors = coloresCampo(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = imeAction),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+// Campo de contraseña con teclado de texto normal, para que no se escondan letras como la ñ o las tildes
+@Composable
+private fun CampoClave(
+    valor: String,
+    onValor: (String) -> Unit,
+    etiqueta: String,
+    visible: Boolean,
+    onAlternarVisible: () -> Unit,
+    error: String?,
+    habilitado: Boolean,
+    imeAction: ImeAction
+) {
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onValor,
+        label = { Text(text = etiqueta) },
+        leadingIcon = { Icon(imageVector = Icons.Filled.Lock, contentDescription = null) },
+        trailingIcon = {
+            IconButton(onClick = onAlternarVisible) {
+                Icon(
+                    imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (visible) "Ocultar contraseña" else "Mostrar contraseña"
+                )
+            }
+        },
+        singleLine = true,
+        enabled = habilitado,
+        isError = error != null,
+        supportingText = { error?.let { Text(text = it) } },
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        shape = MaterialTheme.shapes.small,
+        colors = coloresCampo(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = imeAction),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun SeparadorO() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HorizontalDivider(modifier = Modifier.weight(1f))
+        Text(
+            text = "o",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+        HorizontalDivider(modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun BotonGoogle(
+    texto: String,
+    habilitado: Boolean,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = habilitado,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        Text(text = texto)
+    }
+}
+
+@Composable
+private fun BotonPrincipal(
+    texto: String,
+    textoCargando: String,
+    cargando: Boolean,
+    onClick: () -> Unit,
+    conFlecha: Boolean
+) {
+    Button(
+        onClick = onClick,
+        enabled = !cargando,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        if (cargando) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(text = textoCargando)
+        } else {
+            Text(text = texto)
+            if (conFlecha) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormularioIniciar(
     estado: LoginUiState,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSimularSinConexionChange: (Boolean) -> Unit,
     onIniciarSesion: () -> Unit,
-    onGoogle: () -> Unit,
-    onCrearCuenta: () -> Unit,
-    modifier: Modifier = Modifier
+    onGoogle: () -> Unit
 ) {
-    var verPassword by remember { mutableStateOf(false) }
+    var verClave by remember { mutableStateOf(false) }
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OutlinedTextField(
-            value = estado.email,
-            onValueChange = onEmailChange,
-            label = { Text(text = "Correo electrónico") },
-            leadingIcon = { Icon(imageVector = Icons.Filled.Email, contentDescription = null) },
-            singleLine = true,
-            enabled = !estado.isLoading,
-            isError = estado.errores.email != null,
-            supportingText = {
-                estado.errores.email?.let { Text(text = it) }
-            },
-            shape = RoundedCornerShape(14.dp),
-            colors = coloresCampo(),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Next
-            ),
-            modifier = Modifier.fillMaxWidth()
+        CampoCorreo(
+            valor = estado.email,
+            onValor = onEmailChange,
+            error = estado.errores.email,
+            habilitado = !estado.isLoading,
+            imeAction = ImeAction.Next
         )
-
-        OutlinedTextField(
-            value = estado.password,
-            onValueChange = onPasswordChange,
-            label = { Text(text = "Contraseña") },
-            leadingIcon = { Icon(imageVector = Icons.Filled.Lock, contentDescription = null) },
-            trailingIcon = {
-                IconButton(onClick = { verPassword = !verPassword }) {
-                    Icon(
-                        imageVector = if (verPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (verPassword) "Ocultar contraseña" else "Mostrar contraseña"
-                    )
-                }
-            },
-            singleLine = true,
-            enabled = !estado.isLoading,
-            isError = estado.errores.password != null,
-            supportingText = {
-                estado.errores.password?.let { Text(text = it) }
-            },
-            visualTransformation = if (verPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            shape = RoundedCornerShape(14.dp),
-            colors = coloresCampo(),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
-            ),
-            modifier = Modifier.fillMaxWidth()
+        CampoClave(
+            valor = estado.password,
+            onValor = onPasswordChange,
+            etiqueta = "Contraseña",
+            visible = verClave,
+            onAlternarVisible = { verClave = !verClave },
+            error = estado.errores.password,
+            habilitado = !estado.isLoading,
+            imeAction = ImeAction.Done
         )
 
         estado.errores.general?.let { mensaje ->
@@ -464,134 +574,160 @@ private fun FormularioLogin(
             )
         }
 
-        Button(
+        BotonPrincipal(
+            texto = "Iniciar sesión",
+            textoCargando = "Ingresando...",
+            cargando = estado.isLoading,
             onClick = onIniciarSesion,
-            enabled = !estado.isLoading,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-        ) {
-            if (estado.isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(text = "Ingresando...")
-            } else {
-                Text(text = "Iniciar sesión", style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HorizontalDivider(modifier = Modifier.weight(1f), color = BordeSutil)
-            Text(
-                text = "O continuar con",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-            HorizontalDivider(modifier = Modifier.weight(1f), color = BordeSutil)
-        }
-
-        OutlinedButton(
-            onClick = onGoogle,
-            enabled = !estado.isLoading,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, BordeSutil),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-        ) {
-            Text(text = "Continuar con Google", style = MaterialTheme.typography.labelLarge)
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "¿No tienes cuenta?",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(onClick = onCrearCuenta) {
-                Text(text = "Crear cuenta")
-            }
-        }
+            conFlecha = true
+        )
+        SeparadorO()
+        BotonGoogle(
+            texto = "Iniciar sesión con Google",
+            habilitado = !estado.isLoading,
+            onClick = onGoogle
+        )
     }
 }
 
-@Preview(name = "Login Compact", widthDp = 360, heightDp = 800, showBackground = true)
 @Composable
-private fun LoginCompactPreview() {
+private fun FormularioRegistro(
+    estado: LoginUiState,
+    onRegistrar: (String, String) -> Unit,
+    onGoogle: () -> Unit
+) {
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmacion by remember { mutableStateOf("") }
+    var verClaves by remember { mutableStateOf(false) }
+    var errorLocal by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CampoCorreo(
+            valor = email,
+            onValor = {
+                email = it
+                errorLocal = null
+            },
+            error = null,
+            habilitado = !estado.isLoading,
+            imeAction = ImeAction.Next
+        )
+        CampoClave(
+            valor = password,
+            onValor = {
+                password = it
+                errorLocal = null
+            },
+            etiqueta = "Contraseña",
+            visible = verClaves,
+            onAlternarVisible = { verClaves = !verClaves },
+            error = null,
+            habilitado = !estado.isLoading,
+            imeAction = ImeAction.Next
+        )
+        CampoClave(
+            valor = confirmacion,
+            onValor = {
+                confirmacion = it
+                errorLocal = null
+            },
+            etiqueta = "Confirmar contraseña",
+            visible = verClaves,
+            onAlternarVisible = { verClaves = !verClaves },
+            error = null,
+            habilitado = !estado.isLoading,
+            imeAction = ImeAction.Done
+        )
+
+        val mensaje = errorLocal ?: estado.errores.general
+        if (mensaje != null) {
+            Text(
+                text = mensaje,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+
+        BotonPrincipal(
+            texto = "Crear cuenta",
+            textoCargando = "Creando cuenta...",
+            cargando = estado.isLoading,
+            onClick = {
+                val problema = validarRegistro(email, password, confirmacion)
+                errorLocal = problema
+                if (problema == null) onRegistrar(email.trim(), password)
+            },
+            conFlecha = false
+        )
+        SeparadorO()
+        BotonGoogle(
+            texto = "Registrarme con Google",
+            habilitado = !estado.isLoading,
+            onClick = onGoogle
+        )
+    }
+}
+
+@Preview(name = "Acceso - iniciar sesión", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+private fun LoginIniciarPreview() {
     ModoGuardianTheme {
         LoginContenido(
             estado = LoginUiState(),
             widthSizeClass = WindowWidthSizeClass.Compact,
+            pestana = PestanaAcceso.INICIAR,
+            onPestanaChange = {},
             onEmailChange = {},
             onPasswordChange = {},
             onSimularSinConexionChange = {},
             onIniciarSesion = {},
-            onGoogle = {},
-            onCrearCuenta = {}
+            onGoogleIniciar = {},
+            onGoogleRegistrar = {},
+            onRegistrar = { _, _ -> }
         )
     }
 }
 
-@Preview(name = "Login Medium", widthDp = 700, heightDp = 900, showBackground = true)
+@Preview(name = "Acceso - crear cuenta", widthDp = 360, heightDp = 800, showBackground = true)
 @Composable
-private fun LoginMediumPreview() {
+private fun LoginCrearPreview() {
     ModoGuardianTheme {
         LoginContenido(
-            estado = LoginUiState(
-                email = "correo-invalido",
-                errores = LoginErrores(email = "Ingresa un correo válido")
-            ),
-            widthSizeClass = WindowWidthSizeClass.Medium,
+            estado = LoginUiState(errores = LoginErrores(general = "Ya existe una cuenta con ese correo")),
+            widthSizeClass = WindowWidthSizeClass.Compact,
+            pestana = PestanaAcceso.CREAR,
+            onPestanaChange = {},
             onEmailChange = {},
             onPasswordChange = {},
             onSimularSinConexionChange = {},
             onIniciarSesion = {},
-            onGoogle = {},
-            onCrearCuenta = {}
+            onGoogleIniciar = {},
+            onGoogleRegistrar = {},
+            onRegistrar = { _, _ -> }
         )
     }
 }
 
-@Preview(name = "Login Expanded", widthDp = 1100, heightDp = 800, showBackground = true)
+@Preview(name = "Acceso - tablet", widthDp = 1100, heightDp = 800, showBackground = true)
 @Composable
 private fun LoginExpandedPreview() {
     ModoGuardianTheme {
         LoginContenido(
-            estado = LoginUiState(
-                email = "admin@guardian.test",
-                password = "123456",
-                isLoading = true
-            ),
+            estado = LoginUiState(),
             widthSizeClass = WindowWidthSizeClass.Expanded,
+            pestana = PestanaAcceso.INICIAR,
+            onPestanaChange = {},
             onEmailChange = {},
             onPasswordChange = {},
             onSimularSinConexionChange = {},
             onIniciarSesion = {},
-            onGoogle = {},
-            onCrearCuenta = {}
+            onGoogleIniciar = {},
+            onGoogleRegistrar = {},
+            onRegistrar = { _, _ -> }
         )
     }
 }

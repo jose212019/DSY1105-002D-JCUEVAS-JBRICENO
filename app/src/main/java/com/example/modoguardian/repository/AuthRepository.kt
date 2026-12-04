@@ -22,14 +22,14 @@ class AuthRepository(private val servicio: AuthService = FirebaseAuthService()) 
         } ?: ResultadoAuth.SinConexion
     }
 
-    suspend fun autenticarConGoogle(idToken: String): ResultadoAuth {
+    // Con crearCuenta en falso solo entra quien ya está registrado; en verdadero la cuenta se crea si no existe
+    suspend fun autenticarConGoogle(idToken: String, crearCuenta: Boolean): ResultadoAuth {
         return withTimeoutOrNull(TIEMPO_MAXIMO_MS) {
-            servicio.iniciarSesionConGoogle(idToken)
+            servicio.iniciarSesionConGoogle(idToken, crearCuenta)
         } ?: ResultadoAuth.SinConexion
     }
 
     suspend fun registrar(
-        nombre: String,
         email: String,
         password: String,
         simularSinConexion: Boolean
@@ -37,11 +37,9 @@ class AuthRepository(private val servicio: AuthService = FirebaseAuthService()) 
         if (simularSinConexion) return ResultadoRegistro.SinConexion
 
         return withTimeoutOrNull(TIEMPO_MAXIMO_MS) {
-            servicio.registrar(nombre.trim(), email.trim().lowercase(), password)
+            servicio.registrar(email.trim().lowercase(), password)
         } ?: ResultadoRegistro.SinConexion
     }
-
-    suspend fun registrarConGoogle(idToken: String): ResultadoRegistro = servicio.registrarConGoogle(idToken)
 
     fun cerrarSesion() {
         servicio.cerrarSesion()

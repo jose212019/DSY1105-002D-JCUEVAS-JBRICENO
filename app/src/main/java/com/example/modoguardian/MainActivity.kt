@@ -121,7 +121,9 @@ class MainActivity : ComponentActivity() {
                 val rutaActual = entradaActual?.destination?.route
                 val rutasConBarra = listOf(Screen.Home.route, Screen.Cameras.route, Screen.Events.route, Screen.Alerts.route, Screen.Profile.route, Screen.AlertDetail.route, Screen.CameraDetail.route, Screen.History.route, Screen.Posts.route, Screen.Settings.route)
                 // En el detalle de una alerta o de una camara se resalta la pestana a la que pertenece
-                val rutaBarra = when (rutaActual) { Screen.AlertDetail.route -> Screen.Alerts.route; Screen.CameraDetail.route -> Screen.Cameras.route; Screen.History.route, Screen.Settings.route -> Screen.Profile.route; Screen.Posts.route -> Screen.Home.route; else -> rutaActual }
+                val rutaBarra = when (rutaActual) { Screen.AlertDetail.route -> Screen.Alerts.route; Screen.CameraDetail.route -> Screen.Cameras.route
+                    Screen.History.route, Screen.Settings.route -> Screen.Profile.route
+                    Screen.Posts.route -> Screen.Home.route; Screen.History.route, Screen.Settings.route -> Screen.Profile.route; Screen.Posts.route -> Screen.Home.route; else -> rutaActual }
 
                 LaunchedEffect(rutaActual) {
                     if (rutaActual == Screen.Events.route) {
@@ -154,7 +156,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        if (rutaActual in rutasConBarra) {
+                        if (rutaActual != null && rutaActual != Screen.Login.route) {
                             Column {
                                 if (datosGuardados) {
                                     AvisoDatosGuardados(onReintentar = { mainViewModel.cargarEventos() })

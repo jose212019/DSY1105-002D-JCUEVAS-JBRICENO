@@ -1,0 +1,431 @@
+﻿=== app/src/main/java/com/example/modoguardian/ui/theme/Color.kt ===
+package com.example.modoguardian.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Paleta de ModoGuardian: azul noche con verde guardiÃ¡n como marca y Ã¡mbar para alertas
+val Noche = Color(0xFF0B1220)
+val NocheSuperficie = Color(0xFF111A2E)
+val NocheElevada = Color(0xFF18233D)
+val NocheBorde = Color(0xFF33426A)
+val TextoClaro = Color(0xFFE6EDF7)
+val TextoSuave = Color(0xFF9AA8C4)
+val VerdeGuardian = Color(0xFF2DE0B0)
+val VerdeProfundo = Color(0xFF0E3F3A)
+val Ambar = Color(0xFFFFB547)
+val RojoAlerta = Color(0xFFFF6B6B)
+=== app/src/main/java/com/example/modoguardian/ui/theme/Theme.kt ===
+package com.example.modoguardian.ui.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+// Tema de ModoGuardian: oscuro por defecto, con colores propios en vez del color dinÃ¡mico del sistema
+private val EsquemaOscuro = darkColorScheme(
+    primary = VerdeGuardian,
+    onPrimary = Color(0xFF00201A),
+    primaryContainer = VerdeProfundo,
+    onPrimaryContainer = Color(0xFFB9F6E4),
+    secondary = Ambar,
+    onSecondary = Color(0xFF3A2500),
+    secondaryContainer = Color(0xFF4A3410),
+    onSecondaryContainer = Color(0xFFFFE0B0),
+    tertiary = Color(0xFF7DB8FF),
+    onTertiary = Color(0xFF00213F),
+    background = Noche,
+    onBackground = TextoClaro,
+    surface = NocheSuperficie,
+    onSurface = TextoClaro,
+    surfaceVariant = NocheElevada,
+    onSurfaceVariant = TextoSuave,
+    surfaceContainerLowest = Noche,
+    surfaceContainerLow = NocheSuperficie,
+    surfaceContainer = NocheSuperficie,
+    surfaceContainerHigh = NocheElevada,
+    surfaceContainerHighest = NocheElevada,
+    outline = NocheBorde,
+    outlineVariant = NocheBorde,
+    error = RojoAlerta,
+    onError = Color(0xFF3B0A0A),
+    errorContainer = Color(0xFF4A1A1A),
+    onErrorContainer = Color(0xFFFFD6D6)
+)
+
+private val EsquemaClaro = lightColorScheme(
+    primary = Color(0xFF0B8A6E),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFCFF5EA),
+    onPrimaryContainer = Color(0xFF00382D),
+    secondary = Color(0xFF9A5B00),
+    onSecondary = Color.White,
+    background = Color(0xFFF3F6FB),
+    onBackground = Color(0xFF0B1220),
+    surface = Color.White,
+    onSurface = Color(0xFF0B1220),
+    surfaceVariant = Color(0xFFE3EAF5),
+    onSurfaceVariant = Color(0xFF4A5875),
+    outline = Color(0xFFB4C0D6),
+    error = Color(0xFFD64545)
+)
+
+private val Formas = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp)
+)
+
+@Composable
+fun ModoGuardianTheme(
+    darkTheme: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    MaterialTheme(
+        colorScheme = if (darkTheme) EsquemaOscuro else EsquemaClaro,
+        typography = Typography,
+        shapes = Formas,
+        content = content
+    )
+}
+=== app/src/main/java/com/example/modoguardian/ui/theme/Type.kt ===
+package com.example.modoguardian.ui.theme
+
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+// TipografÃ­a con mÃ¡s jerarquÃ­a: tÃ­tulos en negrita y etiquetas tÃ©cnicas en monoespaciada
+val Typography = Typography(
+    headlineMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.5).sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.1.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.1.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.2.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        letterSpacing = 0.2.sp
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.6.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp
+    )
+)
+=== app/src/main/java/com/example/modoguardian/ui/components/HomeHero.kt ===
+package com.example.modoguardian.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import com.example.modoguardian.model.Rol
+import com.example.modoguardian.model.SecurityEvent
+
+// Componentes del Inicio: encabezado con saludo, botÃ³n circular del Modo GuardiÃ¡n y contadores de eventos
+@Composable
+fun EncabezadoHome(
+    rol: Rol,
+    email: String,
+    onIrAPosts: () -> Unit,
+    onCerrarSesion: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val nombre = email.substringBefore("@").replaceFirstChar { it.uppercase() }.ifBlank { "GuardiÃ¡n" }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                .padding(4.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = nombre.take(1),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Hola, $nombre",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "Rol: ${rol.etiqueta}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        IconButton(onClick = onIrAPosts) {
+            Icon(imageVector = Icons.Filled.Description, contentDescription = "Posts")
+        }
+        IconButton(onClick = onCerrarSesion) {
+            Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = "Cerrar sesiÃ³n")
+        }
+    }
+}
+
+@Composable
+fun ModoGuardianHero(
+    estadoActivo: Boolean?,
+    mostrarMensaje: Boolean,
+    onAlternarEstado: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activo = estadoActivo == true
+
+    val colorBoton by animateColorAsState(
+        targetValue = if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        animationSpec = tween(durationMillis = 500),
+        label = "colorBotonModo"
+    )
+    val colorIcono by animateColorAsState(
+        targetValue = if (activo) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 500),
+        label = "colorIconoModo"
+    )
+
+    val transicion = rememberInfiniteTransition(label = "pulsoModo")
+    val escala by transicion.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "escalaModo"
+    )
+    val opacidad by transicion.animateFloat(
+        initialValue = 0.7f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "opacidadModo"
+    )
+
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "MODO GUARDIÃN",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            if (estadoActivo == null) {
+                CircularProgressIndicator()
+                Text(text = "Cargando estado...")
+            } else {
+                Box(
+                    modifier = Modifier.size(210.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(150.dp)
+                            .graphicsLayer {
+                                scaleX = escala
+                                scaleY = escala
+                                alpha = if (activo) opacidad else 0f
+                            }
+                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                    Surface(
+                        onClick = onAlternarEstado,
+                        shape = CircleShape,
+                        color = colorBoton,
+                        border = if (activo) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(150.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.PowerSettingsNew,
+                                contentDescription = if (activo) "Desactivar Modo GuardiÃ¡n" else "Activar Modo GuardiÃ¡n",
+                                tint = colorIcono,
+                                modifier = Modifier.size(64.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = if (activo) "Estado: ACTIVADO" else "Estado: DESACTIVADO",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = if (activo) "Toca el botÃ³n para desactivar" else "Toca el botÃ³n para activar",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (mostrarMensaje) {
+                Text(
+                    text = "Estado actualizado",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ResumenEventos(
+    eventos: List<SecurityEvent>,
+    modifier: Modifier = Modifier
+) {
+    val pendientes = eventos.count { !it.isResolved }
+    val resueltos = eventos.count { it.isResolved }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ContadorEventos(
+            etiqueta = "Pendientes",
+            valor = pendientes,
+            color = if (pendientes > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        ContadorEventos(
+            etiqueta = "Resueltos",
+            valor = resueltos,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+        ContadorEventos(
+            etiqueta = "Total",
+            valor = eventos.size,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun ContadorEventos(
+    etiqueta: String,
+    valor: Int,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = valor.toString(),
+                style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace),
+                color = color
+            )
+            Text(
+                text = etiqueta,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

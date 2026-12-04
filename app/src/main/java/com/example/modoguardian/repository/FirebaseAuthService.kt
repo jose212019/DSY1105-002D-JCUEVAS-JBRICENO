@@ -24,7 +24,12 @@ class FirebaseAuthService(
     override suspend fun iniciarSesion(email: String, password: String): ResultadoAuth {
         return try {
             auth.signInWithEmailAndPassword(email, password).await()
-            resolverAcceso(email = email, nombre = null, crearSiNoExiste = false)
+            resolverAcceso(
+                email = email,
+                nombre = null,
+                crearSiNoExiste = false,
+                resultadoSiNoExiste = ResultadoAuth.CredencialesInvalidas
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -32,7 +37,7 @@ class FirebaseAuthService(
         }
     }
 
-    override suspend fun iniciarSesionConGoogle(idToken: String): ResultadoAuth {
+    override suspend fun iniciarSesionConGoogle(idToken: String, crearCuenta: Boolean): ResultadoAuth {
         return try {
             val credencial = GoogleAuthProvider.getCredential(idToken, null)
             val usuario = auth.signInWithCredential(credencial).await().user
@@ -42,7 +47,12 @@ class FirebaseAuthService(
                 auth.signOut()
                 ResultadoAuth.ErrorInesperado
             } else {
-                resolverAcceso(email = email, nombre = usuario.displayName, crearSiNoExiste = true)
+                resolverAcceso(
+                    email = email,
+                    nombre = usuario.displayName,
+                    crearSiNoExiste = crearCuenta,
+                    resultadoSiNoExiste = ResultadoAuth.CuentaNoRegistrada
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -52,31 +62,28 @@ class FirebaseAuthService(
     }
 
     // Crea la cuenta en Firebase y su ficha en usuarios con el rol de menos permisos (Operador)
-    override suspend fun registrar(nombre: String, email: String, password: String): ResultadoRegistro { return try { auth.createUserWithEmailAndPassword(email, password).await(); try { db.collection("usuarios").document(email).set(mapOf("rol" to Rol.OPERADOR.name, "nombre" to nombre, "activo" to true)).await() } catch (e: CancellationException) { throw e } catch (_: Exception) {}; ResultadoRegistro.Exito(Rol.OPERADOR, email) } catch (e: CancellationException) { throw e } catch (e: Exception) { traducirErrorRegistro(e) } }
-
-    override suspend fun registrarConGoogle(idToken: String): ResultadoRegistro {
+    override suspend fun registrar(email: String, password: String): ResultadoRegistro {
         return try {
-            val credencial = GoogleAuthProvider.getCredential(idToken, null)
-            val resultado = auth.signInWithCredential(credencial).await()
-            val usuario = resultado.user ?: return ResultadoRegistro.CorreoEnUso
-            val email = usuario.email ?: return ResultadoRegistro.CorreoEnUso
-            val esNuevo = resultado.additionalUserInfo?.isNewUser ?: false
-            val existeDoc = try {
-                db.collection("usuarios").document(email).get().await().exists()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-            if (!esNuevo || existeDoc) {
-                auth.signOut()
-                return ResultadoRegistro.CorreoEnUso
-            }
+            val creado = auth.createUserWithEmailAndPassword(email, password).await().user
             try {
                 db.collection("usuarios").document(email).set(
-                    mapOf("rol" to Rol.OPERADOR.name, "nombre" to (usuario.displayName ?: email.substringBefore("@")), "activo" to true)
+                    mapOf(
+                        "rol" to Rol.OPERADOR.name,
+                        "nombre" to nombreDesdeCorreo(email),
+                        "activo" to true
+                    )
                 ).await()
-            } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Si no se pudo guardar la ficha se elimina la cuenta recién creada, para poder reintentar
+                try {
+                    creado?.delete()?.await()
+                } catch (ignorado: Exception) {
+                }
+                auth.signOut()
+                throw e
+            }
             ResultadoRegistro.Exito(Rol.OPERADOR, email)
         } catch (e: CancellationException) {
             throw e
@@ -89,11 +96,16 @@ class FirebaseAuthService(
         auth.signOut()
     }
 
-    // Busca el rol de la persona; si no existe y se permite, la crea como Operador (el rol con menos permisos)
+    private fun nombreDesdeCorreo(email: String): String {
+        return email.substringBefore("@").replaceFirstChar { it.uppercase() }
+    }
+
+    // Busca el rol de la persona; si no existe, la crea como Operador cuando se permite, o devuelve el resultado indicado
     private suspend fun resolverAcceso(
         email: String,
         nombre: String?,
-        crearSiNoExiste: Boolean
+        crearSiNoExiste: Boolean,
+        resultadoSiNoExiste: ResultadoAuth
     ): ResultadoAuth {
         val referencia = db.collection("usuarios").document(email)
         val documento = referencia.get().await()
@@ -101,12 +113,12 @@ class FirebaseAuthService(
         if (!documento.exists()) {
             if (!crearSiNoExiste) {
                 auth.signOut()
-                return ResultadoAuth.CredencialesInvalidas
+                return resultadoSiNoExiste
             }
             referencia.set(
                 mapOf(
                     "rol" to Rol.OPERADOR.name,
-                    "nombre" to (nombre ?: ""),
+                    "nombre" to (nombre ?: nombreDesdeCorreo(email)),
                     "activo" to true
                 )
             ).await()
