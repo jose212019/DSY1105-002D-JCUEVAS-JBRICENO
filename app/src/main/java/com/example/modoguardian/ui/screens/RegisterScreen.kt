@@ -39,7 +39,6 @@ fun RegisterScreen(loginViewModel: LoginViewModel, mainViewModel: MainViewModel,
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
-    var nombre by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmacion by remember { mutableStateOf("") }
@@ -90,14 +89,6 @@ fun RegisterScreen(loginViewModel: LoginViewModel, mainViewModel: MainViewModel,
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
-                        value = nombre, onValueChange = { nombre = it; errorLocal = null },
-                        label = { Text("Nombre") }, leadingIcon = { Icon(Icons.Filled.Person, null) },
-                        singleLine = true, enabled = !estado.isLoading, shape = RoundedCornerShape(14.dp),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
                         value = email, onValueChange = { email = it; errorLocal = null },
                         label = { Text("Correo electrónico") }, leadingIcon = { Icon(Icons.Filled.Email, null) },
                         singleLine = true, enabled = !estado.isLoading, shape = RoundedCornerShape(14.dp),
@@ -140,7 +131,6 @@ fun RegisterScreen(loginViewModel: LoginViewModel, mainViewModel: MainViewModel,
                             focusManager.clearFocus()
                             val correo = email.trim()
                             errorLocal = when {
-                                nombre.trim().isBlank() -> "Ingresa tu nombre"
                                 correo.isBlank() -> "Ingresa tu correo electrónico"
                                 !Patterns.EMAIL_ADDRESS.matcher(correo).matches() -> "Ingresa un correo válido"
                                 password.length < 6 -> "La contraseña debe tener al menos 6 caracteres"
@@ -148,7 +138,7 @@ fun RegisterScreen(loginViewModel: LoginViewModel, mainViewModel: MainViewModel,
                                 else -> null
                             }
                             if (errorLocal == null) {
-                                loginViewModel.registrarse(nombre.trim(), correo, password) {
+                                loginViewModel.registrarse(correo.substringBefore("@"), correo, password) {
                                     mainViewModel.navigateTo(Screen.Home, limpiarPila = true)
                                 }
                             }
