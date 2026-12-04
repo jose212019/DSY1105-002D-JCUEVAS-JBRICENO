@@ -133,4 +133,28 @@ class MainViewModel(
             _navigationEvent.emit(NavigationEvent.NavigateBack)
         }
     }
+
+    fun restaurarEvento(evento: SecurityEvent) {
+        viewModelScope.launch {
+            try {
+                val creado = repository.createEvent(
+                    evento.title,
+                    evento.description,
+                    evento.severidad,
+                    evento.camara
+                )
+                val finalEvento = if (evento.isResolved) {
+                    repository.updateEvent(creado.copy(isResolved = true))
+                } else {
+                    creado
+                }
+                _events.value = listOf(finalEvento) + _events.value
+                registrar(TipoAccion.CREADO, finalEvento)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _mensaje.value = "No se pudo restaurar el evento"
+            }
+        }
+    }
 }

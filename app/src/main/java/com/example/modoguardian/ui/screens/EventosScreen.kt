@@ -34,8 +34,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +55,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -64,6 +71,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -71,7 +79,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -82,12 +94,17 @@ import com.example.modoguardian.ui.theme.BordeSutil
 import com.example.modoguardian.ui.theme.ModoGuardianTheme
 import com.example.modoguardian.viewmodel.LoginViewModel
 import com.example.modoguardian.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class FiltroEventos(val etiqueta: String) {
     TODOS("Todos"),
     PENDIENTES("Pendientes"),
     RESUELTOS("Resueltos"),
-    ALTA("Alta")
+    ALTA("Alta"),
+    MEDIA("Media")
 }
 
 @Composable
@@ -104,7 +121,9 @@ fun EventosScreen(
 
     LaunchedEffect(mensaje) {
         mensaje?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            if (it.contains("creado", ignoreCase = true) || it.contains("No se pudo", ignoreCase = true)) {
+                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            }
             mainViewModel.limpiarMensaje()
         }
     }
@@ -117,7 +136,8 @@ fun EventosScreen(
         onReintentar = mainViewModel::cargarEventos,
         onCrear = mainViewModel::crearEvento,
         onEliminar = { mainViewModel.eliminarEvento(it.id) },
-        onAlternarResuelto = mainViewModel::alternarResuelto
+        onAlternarResuelto = mainViewModel::alternarResuelto,
+        onRestaurar = mainViewModel::restaurarEvento
     )
 }
 
@@ -130,11 +150,49 @@ fun EventosContenido(
     onReintentar: () -> Unit,
     onCrear: (String, String, Severidad, String) -> Unit,
     onEliminar: (SecurityEvent) -> Unit,
-    onAlternarResuelto: (SecurityEvent) -> Unit
+    onAlternarResuelto: (SecurityEvent) -> Unit,
+    onRestaurar: (SecurityEvent) -> Unit = { onCrear(it.title, it.description, it.severidad, it.camara) }
 ) {
     var filtro by rememberSaveable { mutableStateOf(FiltroEventos.TODOS) }
     var busqueda by rememberSaveable { mutableStateOf("") }
     var mostrarDialogo by remember { mutableStateOf(false) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+
+    val ejecutarAlternarConDeshacer: (SecurityEvent) -> Unit = { evento ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        val estabaResuelto = evento.isResolved
+        onAlternarResuelto(evento)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val resultado = snackbarHostState.showSnackbar(
+                message = if (estabaResuelto) "Evento reabierto" else "Evento marcado como resuelto",
+                actionLabel = "Deshacer",
+                duration = SnackbarDuration.Short
+            )
+            if (resultado == SnackbarResult.ActionPerformed) {
+                onAlternarResuelto(evento.copy(isResolved = !estabaResuelto))
+            }
+        }
+    }
+
+    val ejecutarEliminarConDeshacer: (SecurityEvent) -> Unit = { evento ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onEliminar(evento)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val resultado = snackbarHostState.showSnackbar(
+                message = "Evento eliminado",
+                actionLabel = "Deshacer",
+                duration = SnackbarDuration.Short
+            )
+            if (resultado == SnackbarResult.ActionPerformed) {
+                onRestaurar(evento)
+            }
+        }
+    }
 
     val visibles = remember(eventos, filtro, busqueda) {
         eventos
@@ -144,6 +202,7 @@ fun EventosContenido(
                     FiltroEventos.PENDIENTES -> !it.isResolved
                     FiltroEventos.RESUELTOS -> it.isResolved
                     FiltroEventos.ALTA -> it.severidad == Severidad.ALTA
+                    FiltroEventos.MEDIA -> it.severidad == Severidad.MEDIA
                 }
             }
             .filter {
@@ -155,6 +214,7 @@ fun EventosContenido(
             .sortedWith(compareBy<SecurityEvent>({ it.isResolved }, { it.severidad.ordinal }))
     }
     val pendientes = eventos.count { !it.isResolved }
+    val criticosPendientes = eventos.count { !it.isResolved && it.severidad == Severidad.ALTA }
 
     if (mostrarDialogo) {
         DialogoEvento(
@@ -170,6 +230,7 @@ fun EventosContenido(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             if (puedeGestionar) {
                 ExtendedFloatingActionButton(
@@ -192,13 +253,48 @@ fun EventosContenido(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column {
-                    Text(text = "Eventos", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        text = "$pendientes pendientes · ${eventos.size} en total",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Eventos",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = "$pendientes pendientes • ${eventos.size} registrados",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (criticosPendientes > 0) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ReportProblem,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "$criticosPendientes Alta",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (!puedeGestionar) {
@@ -209,7 +305,7 @@ fun EventosContenido(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Tu rol es de solo lectura: puedes consultar los eventos, pero no crearlos, resolverlos ni eliminarlos.",
+                            text = "Modo lectura: puedes supervisar los eventos, pero solo un Administrador u Operador puede gestionarlos.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(12.dp)
@@ -336,8 +432,8 @@ fun EventosContenido(
                             EventoItem(
                                 evento = evento,
                                 puedeGestionar = puedeGestionar,
-                                onAlternarResuelto = onAlternarResuelto,
-                                onEliminar = onEliminar
+                                onAlternarResuelto = ejecutarAlternarConDeshacer,
+                                onEliminar = ejecutarEliminarConDeshacer
                             )
                         }
                     }
@@ -356,6 +452,14 @@ private fun colorSeveridad(severidad: Severidad): Color {
     }
 }
 
+private fun iconoSeveridad(severidad: Severidad): ImageVector {
+    return when (severidad) {
+        Severidad.ALTA -> Icons.Filled.ReportProblem
+        Severidad.MEDIA -> Icons.Filled.Info
+        Severidad.BAJA -> Icons.Filled.Shield
+    }
+}
+
 @Composable
 private fun EventoItem(
     evento: SecurityEvent,
@@ -368,21 +472,23 @@ private fun EventoItem(
     var confirmarEliminar by remember { mutableStateOf(false) }
     var verDetalle by remember { mutableStateOf(false) }
     val colorSev = colorSeveridad(evento.severidad)
+    val formatoHora = remember { SimpleDateFormat("dd/MM HH:mm", Locale.US) }
 
-    val estadoDeslizar = rememberSwipeToDismissBoxState(
-        confirmValueChange = { valor ->
-            if (valor == SwipeToDismissBoxValue.StartToEnd) {
-                alternar(eventoActual)
-            }
-            false
+    val estadoDeslizar = rememberSwipeToDismissBoxState()
+    LaunchedEffect(estadoDeslizar.currentValue) {
+        if (estadoDeslizar.currentValue == SwipeToDismissBoxValue.StartToEnd) {
+            alternar(eventoActual)
+            estadoDeslizar.snapTo(SwipeToDismissBoxValue.Settled)
         }
-    )
+    }
 
     if (confirmarEliminar) {
         AlertDialog(
             onDismissRequest = { confirmarEliminar = false },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(text = "¿Eliminar evento?") },
-            text = { Text(text = "Se borrará de forma permanente de la API.") },
+            text = { Text(text = "Se eliminará del registro activo (podrás deshacerlo justo después).") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmarEliminar = false
@@ -402,20 +508,27 @@ private fun EventoItem(
     if (verDetalle) {
         AlertDialog(
             onDismissRequest = { verDetalle = false },
-            title = { Text(text = evento.title) },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(text = evento.title, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = evento.description)
                     if (evento.camara.isNotBlank()) {
                         Text(
                             text = "Cámara: ${evento.camara}",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
-                        text = "Severidad: ${evento.severidad.etiqueta}",
+                        text = "Registrado: ${formatoHora.format(Date(evento.timestamp))}",
                         style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Severidad: ${evento.severidad.etiqueta}",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = colorSev
                     )
                     Text(
@@ -483,13 +596,20 @@ private fun EventoItem(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, BordeSutil)
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (!evento.isResolved && evento.severidad == Severidad.ALTA) {
+                    colorSev.copy(alpha = 0.45f)
+                } else {
+                    BordeSutil
+                }
+            )
         ) {
             Row(modifier = Modifier.height(IntrinsicSize.Min)) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(4.dp)
+                        .width(5.dp)
                         .background(colorSev)
                 )
                 Column(
@@ -502,16 +622,22 @@ private fun EventoItem(
                         verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = evento.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (evento.isResolved) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = evento.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (evento.isResolved) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            Text(
+                                text = formatoHora.format(Date(evento.timestamp)),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Surface(
                             shape = CircleShape,
                             color = if (evento.isResolved) {
@@ -522,7 +648,7 @@ private fun EventoItem(
                         ) {
                             Text(
                                 text = if (evento.isResolved) "Resuelto" else "Pendiente",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (evento.isResolved) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
@@ -562,7 +688,7 @@ private fun EventoItem(
                                     )
                                     Text(
                                         text = evento.camara,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
@@ -571,14 +697,26 @@ private fun EventoItem(
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = colorSev.copy(alpha = 0.14f)
+                            color = colorSev.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, colorSev.copy(alpha = 0.35f))
                         ) {
-                            Text(
-                                text = "Severidad ${evento.severidad.etiqueta.lowercase()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colorSev,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = iconoSeveridad(evento.severidad),
+                                    contentDescription = null,
+                                    tint = colorSev,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = evento.severidad.etiqueta.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = colorSev
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.weight(1f))
@@ -621,7 +759,9 @@ private fun DialogoEvento(
 
     AlertDialog(
         onDismissRequest = onCancelar,
-        title = { Text(text = "Nuevo evento") },
+        shape = RoundedCornerShape(22.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(text = "Nuevo evento", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -629,12 +769,14 @@ private fun DialogoEvento(
                     onValueChange = { titulo = it },
                     label = { Text(text = "Título") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = descripcion,
                     onValueChange = { descripcion = it },
                     label = { Text(text = "Descripción") },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -643,10 +785,11 @@ private fun DialogoEvento(
                     label = { Text(text = "Cámara (opcional)") },
                     placeholder = { Text(text = "CAM-01") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "Severidad",
+                    text = "Nivel de severidad",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -5,6 +5,7 @@ package com.example.modoguardian.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,11 +38,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +56,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,20 +65,25 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.modoguardian.model.SecurityEvent
 import com.example.modoguardian.model.Severidad
+import com.example.modoguardian.ui.theme.BordeSutil
 import com.example.modoguardian.ui.theme.ModoGuardianTheme
 import com.example.modoguardian.viewmodel.LoginViewModel
 import com.example.modoguardian.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val NUMERO_CENTRAL = "133"
 private const val SEGUNDOS_RESPUESTA = 120
 
-// Detalle de una alerta conectado a los ViewModels: confirma la alerta y abre el marcador para llamar a Central
 @Composable
 fun AlertaDetalleScreen(
     idAlerta: String?,
@@ -85,7 +98,9 @@ fun AlertaDetalleScreen(
 
     LaunchedEffect(mensaje) {
         mensaje?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            if (it.contains("No se pudo", ignoreCase = true)) {
+                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            }
             mainViewModel.limpiarMensaje()
         }
     }
@@ -116,8 +131,12 @@ fun AlertaDetalleContenido(
     onLlamarCentral: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var segundos by remember { mutableIntStateOf(SEGUNDOS_RESPUESTA) }
     val resuelta = evento?.isResolved == true
+    val esAlta = evento?.severidad == Severidad.ALTA
+    val formatoFecha = remember { SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US) }
 
     LaunchedEffect(resuelta) {
         if (!resuelta) {
@@ -131,7 +150,9 @@ fun AlertaDetalleContenido(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top)
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -149,18 +170,38 @@ fun AlertaDetalleContenido(
                     )
                 }
                 Text(
-                    text = "Alerta crítica",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = if (esAlta) "Alerta crítica" else "Alerta preventiva",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = CircleShape,
-                    color = if (resuelta) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+                    color = when {
+                        resuelta -> MaterialTheme.colorScheme.primaryContainer
+                        esAlta -> MaterialTheme.colorScheme.errorContainer
+                        else -> MaterialTheme.colorScheme.secondaryContainer
+                    },
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = when {
+                            resuelta -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                            esAlta -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+                            else -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                        }
+                    )
                 ) {
                     Text(
-                        text = if (resuelta) "RESUELTA" else "CRÍTICO",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (resuelta) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                        text = when {
+                            resuelta -> "RESUELTA"
+                            esAlta -> "ALTA"
+                            else -> "MEDIA"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = when {
+                            resuelta -> MaterialTheme.colorScheme.onPrimaryContainer
+                            esAlta -> MaterialTheme.colorScheme.onErrorContainer
+                            else -> MaterialTheme.colorScheme.onSecondaryContainer
+                        },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -172,10 +213,21 @@ fun AlertaDetalleContenido(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
+                val colorAlerta = if (esAlta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (resuelta) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer
+                        containerColor = when {
+                            resuelta -> MaterialTheme.colorScheme.surface
+                            esAlta -> MaterialTheme.colorScheme.errorContainer
+                            else -> MaterialTheme.colorScheme.secondaryContainer
+                        }
+                    ),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (resuelta) BordeSutil else colorAlerta.copy(alpha = 0.45f)
                     )
                 ) {
                     Column(
@@ -186,13 +238,21 @@ fun AlertaDetalleContenido(
                     ) {
                         Text(
                             text = evento.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = if (resuelta) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = when {
+                                resuelta -> MaterialTheme.colorScheme.onSurface
+                                esAlta -> MaterialTheme.colorScheme.onErrorContainer
+                                else -> MaterialTheme.colorScheme.onSecondaryContainer
+                            }
                         )
                         Text(
                             text = evento.description,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = if (resuelta) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
+                            color = when {
+                                resuelta -> MaterialTheme.colorScheme.onSurfaceVariant
+                                esAlta -> MaterialTheme.colorScheme.onErrorContainer
+                                else -> MaterialTheme.colorScheme.onSecondaryContainer
+                            }
                         )
                         if (evento.camara.isNotBlank()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -200,13 +260,21 @@ fun AlertaDetalleContenido(
                                     imageVector = Icons.Filled.Videocam,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
-                                    tint = if (resuelta) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
+                                    tint = when {
+                                        resuelta -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        esAlta -> MaterialTheme.colorScheme.onErrorContainer
+                                        else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    }
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = evento.camara,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (resuelta) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                                    color = when {
+                                        resuelta -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        esAlta -> MaterialTheme.colorScheme.onErrorContainer
+                                        else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    }
                                 )
                             }
                         }
@@ -218,7 +286,12 @@ fun AlertaDetalleContenido(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, BordeSutil)
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -226,17 +299,22 @@ fun AlertaDetalleContenido(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         FilaDetalle(etiqueta = "Código", valor = "EV-${evento.id}")
+                        HorizontalDivider(color = BordeSutil)
                         FilaDetalle(
                             etiqueta = "Severidad",
                             valor = evento.severidad.etiqueta,
-                            colorValor = if (evento.severidad == Severidad.ALTA) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            colorValor = colorAlerta
                         )
+                        HorizontalDivider(color = BordeSutil)
                         FilaDetalle(
                             etiqueta = "Estado",
                             valor = if (resuelta) "Resuelta" else "Pendiente",
                             colorValor = if (resuelta) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
                         )
+                        HorizontalDivider(color = BordeSutil)
                         FilaDetalle(etiqueta = "Cámara", valor = evento.camara.ifBlank { "Sin cámara asignada" })
+                        HorizontalDivider(color = BordeSutil)
+                        FilaDetalle(etiqueta = "Registrado", valor = formatoFecha.format(Date(evento.timestamp)))
                     }
                 }
 
@@ -245,7 +323,12 @@ fun AlertaDetalleContenido(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, BordeSutil)
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -258,9 +341,12 @@ fun AlertaDetalleContenido(
                                 imageVector = Icons.Filled.CheckCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(72.dp)
+                                modifier = Modifier.size(68.dp)
                             )
-                            Text(text = "Alerta resuelta", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "Alerta resuelta",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
                         } else {
                             Box(
                                 modifier = Modifier.size(132.dp),
@@ -275,7 +361,10 @@ fun AlertaDetalleContenido(
                                 )
                                 Text(
                                     text = String.format(java.util.Locale.US, "%02d:%02d", segundos / 60, segundos % 60),
-                                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace)
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 )
                             }
                             Text(
@@ -294,10 +383,28 @@ fun AlertaDetalleContenido(
                     color = MaterialTheme.colorScheme.primary
                 )
 
+                val ejecutarCambioConDeshacer = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val estabaResuelta = resuelta
+                    onConfirmar()
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val res = snackbarHostState.showSnackbar(
+                            message = if (estabaResuelta) "Alerta reabierta" else "Alerta marcada como resuelta",
+                            actionLabel = "Deshacer",
+                            duration = SnackbarDuration.Short
+                        )
+                        if (res == SnackbarResult.ActionPerformed) {
+                            onConfirmar()
+                        }
+                    }
+                }
+
                 if (puedeGestionar) {
                     if (resuelta) {
                         OutlinedButton(
-                            onClick = onConfirmar,
+                            onClick = ejecutarCambioConDeshacer,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp)
@@ -308,13 +415,11 @@ fun AlertaDetalleContenido(
                         }
                     } else {
                         Button(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onConfirmar()
-                            },
+                            onClick = ejecutarCambioConDeshacer,
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError
+                                containerColor = colorAlerta,
+                                contentColor = if (esAlta) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSecondary
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -322,7 +427,7 @@ fun AlertaDetalleContenido(
                         ) {
                             Icon(imageVector = Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Confirmar alerta")
+                            Text(text = "Confirmar alerta", fontWeight = FontWeight.Bold)
                         }
                     }
                 } else {
@@ -334,7 +439,11 @@ fun AlertaDetalleContenido(
                 }
 
                 OutlinedButton(
-                    onClick = onLlamarCentral,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLlamarCentral()
+                    },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)

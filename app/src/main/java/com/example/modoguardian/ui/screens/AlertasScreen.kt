@@ -2,8 +2,14 @@
 
 package com.example.modoguardian.ui.screens
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,30 +30,48 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -57,6 +81,10 @@ import com.example.modoguardian.model.Severidad
 import com.example.modoguardian.ui.theme.BordeSutil
 import com.example.modoguardian.ui.theme.ModoGuardianTheme
 import com.example.modoguardian.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun AlertasScreen(
@@ -66,14 +94,20 @@ fun AlertasScreen(
     val eventos by mainViewModel.events.collectAsState()
     val cargando by mainViewModel.cargandoEventos.collectAsState()
     val error by mainViewModel.errorEventos.collectAsState()
-    val criticas = eventos.filter { (it.severidad == Severidad.ALTA || it.severidad == Severidad.MEDIA) && !it.isResolved }
+    val criticas = remember(eventos) {
+        eventos
+            .filter { (it.severidad == Severidad.ALTA || it.severidad == Severidad.MEDIA) && !it.isResolved }
+            .sortedBy { it.severidad.ordinal }
+    }
 
     AlertasContenido(
         criticas = criticas,
         cargando = cargando,
         error = error,
         onReintentar = mainViewModel::cargarEventos,
-        onAbrirAlerta = onAbrirAlerta
+        onAbrirAlerta = onAbrirAlerta,
+        puedeGestionar = true,
+        onAlternarResuelto = mainViewModel::alternarResuelto
     )
 }
 
@@ -83,12 +117,43 @@ fun AlertasContenido(
     cargando: Boolean,
     error: String?,
     onReintentar: () -> Unit,
-    onAbrirAlerta: (String) -> Unit
+    onAbrirAlerta: (String) -> Unit,
+    puedeGestionar: Boolean = false,
+    onAlternarResuelto: (SecurityEvent) -> Unit = {}
 ) {
+    var filtroSev by remember { mutableIntStateOf(0) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val formatoHora = remember { SimpleDateFormat("dd/MM HH:mm", Locale.US) }
+
+    val pulso = rememberInfiniteTransition(label = "pulsoAlertas")
+    val alphaPulso by pulso.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alphaPulsoAlerta"
+    )
+
+    val altasCount = criticas.count { it.severidad == Severidad.ALTA }
+    val mediasCount = criticas.count { it.severidad == Severidad.MEDIA }
+
+    val visibles = remember(criticas, filtroSev) {
+        when (filtroSev) {
+            1 -> criticas.filter { it.severidad == Severidad.ALTA }
+            2 -> criticas.filter { it.severidad == Severidad.MEDIA }
+            else -> criticas
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top)
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -98,14 +163,17 @@ fun AlertasContenido(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(text = "Alertas", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        text = if (criticas.isEmpty()) "Todo en orden" else "${criticas.size} críticas pendientes",
+                        text = "Alertas",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = if (criticas.isEmpty()) "Perímetro despejado" else "${criticas.size} alertas requieren atención",
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (criticas.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
@@ -114,13 +182,52 @@ fun AlertasContenido(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
                     ) {
-                        Text(
-                            text = "${criticas.size} activas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .graphicsLayer { alpha = alphaPulso }
+                                    .background(MaterialTheme.colorScheme.error, CircleShape)
+                            )
+                            Text(
+                                text = "${criticas.size} activas",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (criticas.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val opciones = listOf(
+                        "Todas (${criticas.size})",
+                        "Alta ($altasCount)",
+                        "Media ($mediasCount)"
+                    )
+                    opciones.forEachIndexed { idx, texto ->
+                        FilterChip(
+                            selected = filtroSev == idx,
+                            onClick = { filtroSev = idx },
+                            shape = CircleShape,
+                            label = { Text(texto) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
                 }
@@ -149,7 +256,7 @@ fun AlertasContenido(
                         Button(onClick = onReintentar) { Text("Reintentar") }
                     }
                 }
-                criticas.isEmpty() -> {
+                visibles.isEmpty() -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -181,11 +288,11 @@ fun AlertasContenido(
                                     )
                                 }
                                 Text(
-                                    text = "Sin alertas críticas",
-                                    style = MaterialTheme.typography.titleMedium
+                                    text = "Sin alertas pendientes",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    text = "No hay eventos de severidad alta pendientes de atención.",
+                                    text = "No hay eventos críticos o preventivos sin resolver en este momento.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -197,15 +304,19 @@ fun AlertasContenido(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(criticas, key = { it.id }) { evento ->
+                        items(visibles, key = { it.id }) { evento ->
+                            val esAlta = evento.severidad == Severidad.ALTA
+                            val colorRiesgo = if (esAlta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+                            val contenedorIcono = if (esAlta) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+
                             Card(
                                 onClick = { onAbrirAlerta(evento.id) },
                                 shape = RoundedCornerShape(18.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.28f)),
+                                border = BorderStroke(1.dp, colorRiesgo.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -215,9 +326,9 @@ fun AlertasContenido(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .width(4.dp)
+                                            .width(5.dp)
                                             .fillMaxHeight()
-                                            .background(MaterialTheme.colorScheme.error)
+                                            .background(colorRiesgo)
                                     )
                                     Column(
                                         modifier = Modifier
@@ -231,26 +342,45 @@ fun AlertasContenido(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(36.dp)
+                                                    .size(38.dp)
                                                     .clip(RoundedCornerShape(10.dp))
-                                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                                    .background(contenedorIcono),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Filled.Warning,
+                                                    imageVector = if (esAlta) Icons.Filled.ReportProblem else Icons.Filled.Info,
                                                     contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.error,
+                                                    tint = colorRiesgo,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             }
-                                            Text(
-                                                text = evento.title,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = evento.title,
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = formatoHora.format(Date(evento.timestamp)),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = colorRiesgo.copy(alpha = 0.14f),
+                                                border = BorderStroke(1.dp, colorRiesgo.copy(alpha = 0.35f))
+                                            ) {
+                                                Text(
+                                                    text = evento.severidad.etiqueta.uppercase(),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = colorRiesgo,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
                                         }
+
                                         Text(
                                             text = evento.description,
                                             style = MaterialTheme.typography.bodyMedium,
@@ -258,6 +388,7 @@ fun AlertasContenido(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
+
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -281,23 +412,57 @@ fun AlertasContenido(
                                                     )
                                                     Text(
                                                         text = evento.camara.ifBlank { "General" },
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
                                             }
+
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    text = "Ver detalle",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                                if (puedeGestionar) {
+                                                    TextButton(
+                                                        onClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            onAlternarResuelto(evento)
+                                                            scope.launch {
+                                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                                val res = snackbarHostState.showSnackbar(
+                                                                    message = "Alerta marcada como resuelta",
+                                                                    actionLabel = "Deshacer",
+                                                                    duration = SnackbarDuration.Short
+                                                                )
+                                                                if (res == SnackbarResult.ActionPerformed) {
+                                                                    onAlternarResuelto(evento.copy(isResolved = true))
+                                                                }
+                                                            }
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.Check,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Text("Resolver")
+                                                    }
+                                                }
+                                                TextButton(
+                                                    onClick = { onAbrirAlerta(evento.id) },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Atender",
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -318,7 +483,7 @@ private fun AlertasPreview() {
         AlertasContenido(
             criticas = listOf(
                 SecurityEvent("1", "Movimiento en perímetro norte", "Sensor activado fuera de horario.", severidad = Severidad.ALTA, camara = "CAM-01"),
-                SecurityEvent("2", "Puerta del almacén abierta", "Abierta por más de 10 minutos.", severidad = Severidad.ALTA, camara = "CAM-02")
+                SecurityEvent("2", "Batería baja en sensor", "Carga inferior al 15%.", severidad = Severidad.MEDIA, camara = "CAM-02")
             ),
             cargando = false,
             error = null,
