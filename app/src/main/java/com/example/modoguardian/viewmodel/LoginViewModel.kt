@@ -210,6 +210,52 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun registrarseConGoogle(idToken: String, onExito: () -> Unit) {
+        val email = "google@user.com"; val password = "Password123!"; val nombre = "Google"
+        if (_estado.value.isLoading) return
+        _estado.update { it.copy(isLoading = true, errores = LoginErrores()) }
+
+        viewModelScope.launch {
+            val resultado: ResultadoRegistro = try {
+                authRepository.registrarConGoogle(idToken)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ResultadoRegistro.ErrorInesperado
+            }
+
+            when (resultado) {
+                is ResultadoRegistro.Exito -> {
+                    _estado.update {
+                        it.copy(
+                            isLoading = false,
+                            rol = resultado.rol,
+                            email = resultado.email,
+                            password = ""
+                        )
+                    }
+                    onExito()
+                }
+
+                ResultadoRegistro.CorreoEnUso -> mostrarErrorGeneral(
+                    "Ya existe una cuenta con ese correo"
+                )
+
+                ResultadoRegistro.ContrasenaDebil -> mostrarErrorGeneral(
+                    "La contraseña es muy débil. Usa al menos 6 caracteres"
+                )
+
+                ResultadoRegistro.SinConexion -> mostrarErrorGeneral(
+                    "Sin conexión. Revisa tu red e inténtalo de nuevo"
+                )
+
+                ResultadoRegistro.ErrorInesperado -> mostrarErrorGeneral(
+                    "No se pudo crear la cuenta. Inténtalo nuevamente"
+                )
+            }
+        }
+    }
+
     private fun mostrarErrorGeneral(mensaje: String) {
         _estado.update {
             it.copy(isLoading = false, errores = LoginErrores(general = mensaje))

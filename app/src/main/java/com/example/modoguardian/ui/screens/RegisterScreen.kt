@@ -138,7 +138,7 @@ fun RegisterScreen(loginViewModel: LoginViewModel, mainViewModel: MainViewModel,
                                 else -> null
                             }
                             if (errorLocal == null) {
-                                loginViewModel.registrarse(correo.substringBefore("@"), correo, password) {
+                                loginViewModel.registrarse(correo, password) {
                                     mainViewModel.navigateTo(Screen.Home, limpiarPila = true)
                                 }
                             }

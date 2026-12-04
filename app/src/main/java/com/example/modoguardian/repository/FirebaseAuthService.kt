@@ -92,6 +92,22 @@ class FirebaseAuthService(
         }
     }
 
+    override suspend fun registrarConGoogle(idToken: String): ResultadoRegistro {
+        return try {
+            val res = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+            val u = res.user ?: return ResultadoRegistro.CorreoEnUso
+            val email = u.email ?: return ResultadoRegistro.CorreoEnUso
+            val esNuevo = res.additionalUserInfo?.isNewUser ?: false
+            val existe = try { db.collection("usuarios").document(email).get().await().exists() } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+            if (!esNuevo || existe) {
+                auth.signOut()
+                return ResultadoRegistro.CorreoEnUso
+            }
+            try { db.collection("usuarios").document(email).set(mapOf("rol" to Rol.OPERADOR.name, "nombre" to (u.displayName ?: email.substringBefore("@")), "activo" to true)).await() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            ResultadoRegistro.Exito(Rol.OPERADOR, email)
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { traducirErrorRegistro(e) }
+    }
+
     override fun cerrarSesion() {
         auth.signOut()
     }
