@@ -383,7 +383,7 @@ fun AlertaDetalleContenido(
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                val ejecutarCambioConDeshacer = {
+                val ejecutarCambioConDeshacer: () -> Unit = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val estabaResuelta = resuelta
                     onConfirmar()

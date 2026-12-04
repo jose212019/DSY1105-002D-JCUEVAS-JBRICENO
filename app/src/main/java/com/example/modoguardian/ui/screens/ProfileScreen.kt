@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -33,10 +34,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -67,6 +70,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -84,6 +89,7 @@ import com.example.modoguardian.viewmodel.MainViewModel
 import com.example.modoguardian.viewmodel.PerfilViewModel
 import com.example.modoguardian.viewmodel.TemaViewModel
 import java.io.File
+import kotlin.math.abs
 
 @Composable
 fun ProfileScreen(
@@ -179,6 +185,10 @@ fun PerfilContenido(
     onCerrarSesion: () -> Unit
 ) {
     val nombre = email.substringBefore("@").replaceFirstChar { it.uppercase() }.ifBlank { "Guardián" }
+    val codigoCredencial = remember(email) {
+        val num = (abs(email.hashCode()) % 9000) + 1000
+        "GDN-$num"
+    }
     val primario = MaterialTheme.colorScheme.primary
 
     Scaffold(
@@ -194,31 +204,79 @@ fun PerfilContenido(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(text = "Perfil", style = MaterialTheme.typography.headlineMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Perfil",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = primario.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, primario.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = primario,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = codigoCredencial,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = primario
+                        )
+                    }
+                }
+            }
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, primario.copy(alpha = 0.25f))
+                border = BorderStroke(1.dp, primario.copy(alpha = 0.3f))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(primario.copy(alpha = 0.16f), Color.Transparent),
-                                radius = 420f
+                                colors = listOf(primario.copy(alpha = 0.18f), Color.Transparent),
+                                radius = 460f
                             )
                         )
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
+                            .padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                            border = BorderStroke(1.dp, BordeSutil)
+                        ) {
+                            Text(
+                                text = "CREDENCIAL DE OPERACIONES",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Box(
                             modifier = Modifier
                                 .border(1.5.dp, primario.copy(alpha = 0.35f), CircleShape)
@@ -226,25 +284,29 @@ fun PerfilContenido(
                         ) {
                             ImagenInteligente(
                                 imagenUri = imagenUri,
-                                tamano = 104.dp,
+                                tamano = 100.dp,
                                 modifier = Modifier.border(2.5.dp, primario, CircleShape)
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = nombre, style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            text = nombre,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                        )
                         Text(
                             text = email,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            border = BorderStroke(1.dp, primario.copy(alpha = 0.35f))
+                            border = BorderStroke(1.dp, primario.copy(alpha = 0.4f))
                         ) {
                             Text(
                                 text = "Rol: ${rol.etiqueta}",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                             )
@@ -253,7 +315,7 @@ fun PerfilContenido(
                 }
             }
 
-            TituloSeccion(texto = "MIS PERMISOS")
+            TituloSeccion(texto = "MATRIZ DE PERMISOS")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -271,23 +333,24 @@ fun PerfilContenido(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    rol.modulos.forEach { modulo ->
-                        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = primario,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(text = modulo, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
+                    HorizontalDivider(color = BordeSutil)
+                    FilaPermiso(
+                        habilitado = rol.puedeCambiarModo,
+                        texto = "Armar y desarmar Modo Guardián"
+                    )
+                    FilaPermiso(
+                        habilitado = rol.puedeGestionarEventos,
+                        texto = "Crear, resolver y eliminar eventos"
+                    )
+                    FilaPermiso(
+                        habilitado = true,
+                        texto = "Monitoreo de cámaras y alertas en vivo"
+                    )
                 }
             }
 
             if (rol.puedeGestionarEventos) {
-                TituloSeccion(texto = "TRAZABILIDAD")
+                TituloSeccion(texto = "AUDITORÍA Y TRAZABILIDAD")
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -297,13 +360,13 @@ fun PerfilContenido(
                     FilaAccion(
                         icono = Icons.Filled.History,
                         titulo = "Historial de acciones",
-                        subtitulo = "Quién hizo qué sobre cada evento",
+                        subtitulo = "Registro local (Room) de cambios sobre eventos",
                         onClick = onAbrirHistorial
                     )
                 }
             }
 
-            TituloSeccion(texto = "FOTO DE PERFIL")
+            TituloSeccion(texto = "FOTO DE CREDENCIAL")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -314,20 +377,20 @@ fun PerfilContenido(
                     FilaAccion(
                         icono = Icons.Filled.PhotoLibrary,
                         titulo = "Seleccionar de la Galería",
-                        subtitulo = "Elige una imagen que ya tengas",
+                        subtitulo = "Elige una imagen almacenada en el dispositivo",
                         onClick = onGaleria
                     )
                     HorizontalDivider(color = BordeSutil)
                     FilaAccion(
                         icono = Icons.Filled.PhotoCamera,
                         titulo = "Tomar Foto con Cámara",
-                        subtitulo = "Se te pedirá permiso la primera vez",
+                        subtitulo = "Captura directa con permiso de cámara",
                         onClick = onCamara
                     )
                 }
             }
 
-            TituloSeccion(texto = "APARIENCIA")
+            TituloSeccion(texto = "APARIENCIA DE INTERFAZ")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -373,12 +436,12 @@ fun PerfilContenido(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Cerrar sesión", style = MaterialTheme.typography.labelLarge)
+                Text(text = "Cerrar sesión", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
             }
 
             Text(
-                text = "ModoGuardian · versión 1.0",
-                style = MaterialTheme.typography.labelMedium,
+                text = "ModoGuardian · v1.0 · Canal Seguro",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -390,10 +453,33 @@ fun PerfilContenido(
 }
 
 @Composable
+private fun FilaPermiso(
+    habilitado: Boolean,
+    texto: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = if (habilitado) Icons.Filled.CheckCircle else Icons.Filled.Lock,
+            contentDescription = null,
+            tint = if (habilitado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (habilitado) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 private fun TituloSeccion(texto: String) {
     Text(
         text = texto,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.primary
     )
 }
@@ -406,11 +492,11 @@ private fun FilaAccion(
     onClick: () -> Unit
 ) {
     ListItem(
-        headlineContent = { Text(text = titulo, style = MaterialTheme.typography.titleSmall) },
+        headlineContent = { Text(text = titulo, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)) },
         supportingContent = {
             Text(
                 text = subtitulo,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },

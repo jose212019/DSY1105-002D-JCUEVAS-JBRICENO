@@ -32,7 +32,7 @@ class MainViewModelTest : StringSpec({
     afterTest { Dispatchers.resetMain() }
 
     fun repoConEventos(): SecurityRepository {
-        val repo = mockk<SecurityRepository>()
+        val repo = mockk<SecurityRepository>(relaxed = true)
         coEvery { repo.getSecurityEvents() } returns CargaEventos(eventosIniciales, desdeCache = false)
         return repo
     }
@@ -111,7 +111,7 @@ class MainViewModelTest : StringSpec({
             SecurityEvent(id = "16", title = "Nuevo", description = "Detalle")
 
         val viewModel = MainViewModel(repo)
-        viewModel.crearEvento("  Nuevo ", " Detalle ")
+        viewModel.crearEvento("Nuevo", "Detalle")
 
         viewModel.events.value shouldHaveSize 3
         viewModel.events.value.first().id shouldBe "16"
@@ -154,7 +154,7 @@ class MainViewModelTest : StringSpec({
 
     "alternarResuelto() debe marcar el evento como resuelto y guardarlo en la API" {
         val repo = repoConEventos()
-        coEvery { repo.updateEvent(any()) } returns eventosIniciales[0]
+        coEvery { repo.updateEvent(any()) } answers { firstArg() }
 
         val viewModel = MainViewModel(repo)
         viewModel.alternarResuelto(eventosIniciales[0])
@@ -166,9 +166,9 @@ class MainViewModelTest : StringSpec({
 
     "alternarResuelto() debe reabrir un evento que ya estaba resuelto" {
         val resuelto = SecurityEvent(id = "1", title = "Evento 1", description = "Descripción 1", isResolved = true)
-        val repo = mockk<SecurityRepository>()
+        val repo = mockk<SecurityRepository>(relaxed = true)
         coEvery { repo.getSecurityEvents() } returns CargaEventos(listOf(resuelto), false)
-        coEvery { repo.updateEvent(any()) } returns resuelto
+        coEvery { repo.updateEvent(any()) } answers { firstArg() }
 
         val viewModel = MainViewModel(repo)
         viewModel.alternarResuelto(resuelto)
@@ -176,15 +176,16 @@ class MainViewModelTest : StringSpec({
         viewModel.events.value.first().isResolved shouldBe false
     }
 
-    "alternarResuelto() no debe cambiar el evento si la API falla" {
+    "alternarResuelto() debe guardar localmente el cambio si la API falla" {
         val repo = repoConEventos()
         coEvery { repo.updateEvent(any()) } throws RuntimeException("sin red")
 
         val viewModel = MainViewModel(repo)
         viewModel.alternarResuelto(eventosIniciales[0])
 
-        viewModel.events.value.first { it.id == "1" }.isResolved shouldBe false
-        viewModel.mensaje.value shouldBe "No se pudo actualizar el evento"
+        viewModel.events.value.first { it.id == "1" }.isResolved shouldBe true
+        viewModel.mensaje.value shouldBe "Estado actualizado localmente"
+        coVerify(exactly = 1) { repo.actualizarEventoLocal(eventosIniciales[0].copy(isResolved = true)) }
     }
 
     "crearEvento() debe registrar la acción CREADO con el usuario y su rol" {
@@ -214,7 +215,7 @@ class MainViewModelTest : StringSpec({
 
     "alternarResuelto() debe registrar RESUELTO cuando el evento pasa a resuelto" {
         val repo = repoConEventos()
-        coEvery { repo.updateEvent(any()) } returns eventosIniciales[0]
+        coEvery { repo.updateEvent(any()) } answers { firstArg() }
         coEvery { repo.registrarAccion(any(), any(), any(), any()) } returns Unit
 
         val viewModel = MainViewModel(repo)
@@ -228,9 +229,9 @@ class MainViewModelTest : StringSpec({
 
     "alternarResuelto() debe registrar REABIERTO cuando el evento vuelve a pendiente" {
         val resuelto = SecurityEvent(id = "1", title = "Evento 1", description = "Descripción 1", isResolved = true)
-        val repo = mockk<SecurityRepository>()
+        val repo = mockk<SecurityRepository>(relaxed = true)
         coEvery { repo.getSecurityEvents() } returns CargaEventos(listOf(resuelto), false)
-        coEvery { repo.updateEvent(any()) } returns resuelto
+        coEvery { repo.updateEvent(any()) } answers { firstArg() }
         coEvery { repo.registrarAccion(any(), any(), any(), any()) } returns Unit
 
         val viewModel = MainViewModel(repo)

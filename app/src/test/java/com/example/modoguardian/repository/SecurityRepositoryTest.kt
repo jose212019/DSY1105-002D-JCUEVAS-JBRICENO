@@ -185,7 +185,7 @@ class SecurityRepositoryTest : StringSpec({
         val api = mockk<ApiService>()
         coEvery {
             api.updatePost(
-                5,
+                "5",
                 Post(userId = 1, id = 5, title = "Alarma", body = "Sensor activado", severidad = "media", resuelto = true, camara = "CAM-02")
             )
         } returns Post(userId = 1, id = 5, title = "Alarma", body = "Sensor activado", severidad = "media", resuelto = true, camara = "CAM-02")
@@ -198,14 +198,14 @@ class SecurityRepositoryTest : StringSpec({
 
     "deleteEvent() debe devolver true cuando la API responde con éxito" {
         val api = mockk<ApiService>()
-        coEvery { api.deletePost(3) } returns Response.success(Unit)
+        coEvery { api.deletePost("3") } returns Response.success(Unit)
 
         SecurityRepository(api).deleteEvent("3") shouldBe true
     }
 
     "deleteEvent() debe devolver false cuando la API responde con error" {
         val api = mockk<ApiService>()
-        coEvery { api.deletePost(3) } returns Response.error(404, "".toResponseBody(null))
+        coEvery { api.deletePost("3") } returns Response.error(404, "".toResponseBody(null))
 
         SecurityRepository(api).deleteEvent("3") shouldBe false
     }

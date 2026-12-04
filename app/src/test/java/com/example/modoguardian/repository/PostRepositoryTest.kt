@@ -40,7 +40,7 @@ class PostRepositoryTest : StringSpec({
     "updatePost() debe enviar el id del post y retornar el actualizado" {
         val editado = Post(userId = 1, id = 5, title = "Editado", body = "Texto")
         val mockApi = mockk<ApiService>()
-        coEvery { mockApi.updatePost(5, editado) } returns editado
+        coEvery { mockApi.updatePost("5", editado) } returns editado
 
         val repo = PostRepository(mockApi)
 
@@ -49,7 +49,7 @@ class PostRepositoryTest : StringSpec({
 
     "deletePost() debe retornar true cuando la API responde con éxito" {
         val mockApi = mockk<ApiService>()
-        coEvery { mockApi.deletePost(1) } returns Response.success(Unit)
+        coEvery { mockApi.deletePost("1") } returns Response.success(Unit)
 
         val repo = PostRepository(mockApi)
 
