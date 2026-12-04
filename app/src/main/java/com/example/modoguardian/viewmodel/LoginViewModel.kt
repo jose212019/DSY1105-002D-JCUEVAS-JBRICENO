@@ -284,4 +284,21 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    fun enviarRecuperacionContrasena(email: String, onResultado: (Boolean, String) -> Unit) {
+        val correo = email.trim()
+        if (correo.isBlank() || !esCorreoValido(correo)) {
+            onResultado(false, "Ingresa un correo electrónico válido")
+            return
+        }
+        com.google.firebase.auth.FirebaseAuth.getInstance()
+            .sendPasswordResetEmail(correo)
+            .addOnSuccessListener {
+                onResultado(true, "Enviamos un enlace de recuperación a $correo")
+            }
+            .addOnFailureListener { e ->
+                val msg = e.localizedMessage ?: "No se pudo enviar el correo de recuperación"
+                onResultado(false, msg)
+            }
+    }
 }
